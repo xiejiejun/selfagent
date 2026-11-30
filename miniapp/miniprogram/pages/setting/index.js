@@ -96,9 +96,24 @@ Page({
   },
 
   onGetPhone(e) {
-    const code = e && e.detail && e.detail.code;
+    const d = (e && e.detail) || {};
+    const code = d.code;
     if (!code) {
-      this.setData({ accTip: '手机号授权被取消了，用验证码也行' });
+      // 没拿到 code 有几种完全不同的原因，别一律写成“用户取消”，否则真机上永远是同一句废话
+      const raw = String(d.errMsg || '');
+      let tip = '手机号授权没走完，用验证码也行';
+      if (/deny|cancel/i.test(raw)) {
+        tip = '刚才把授权窗口关掉了，再点一次就好；也可以用验证码';
+      } else if (/privacy/i.test(raw)) {
+        tip = '隐私保护指引里没声明「手机号」，去小程序后台补上再试';
+      } else if (/not support|unsupport|devtools|not available/i.test(raw)) {
+        tip = '这个环境不支持一键绑定，换真机点一次';
+      } else if (/permission|not authorized|privilege|no right/i.test(raw)) {
+        tip = '这个号还没开通「手机号快速验证」，去小程序后台 开发管理→接口设置 开通';
+      } else if (raw) {
+        tip = '一键绑定没有走通：' + raw.replace(/^getPhoneNumber:fail\s*/i, '');
+      }
+      this.setData({ accTip: tip, accBusy: false });
       return;
     }
     this.setData({ accBusy: true, accTip: '正在校验手机号…' });
