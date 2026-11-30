@@ -58,6 +58,51 @@ async function create(openid, phone, phoneHash) {
   return doc;
 }
 
+// 一份真实数据的分量：弹「要不要合并」得有数字才说得动
+const DAY = 24 * 3600 * 1000;
+
+async function statsOf(openid) {
+  const q = (kind) => db.collection('events').where({ _openid: openid, kind }).count()
+    .then(r => (r && r.total) || 0).catch(() => 0);
+  const last = await db.collection('events').where({ _openid: openid, kind: 'train' })
+    .orderBy('ts', 'desc').limit(1).get().catch(() => ({ data: [] }));
+  const ts = (last.data && last.data[0] && Number(last.data[0].ts)) || 0;
+  const train = await q('train');
+  const log = await q('logs');
+  let lastDay = '';
+  if (ts) {
+    const d = new Date(ts + 8 * 3600 * 1000); // 报北京时间那天
+    lastDay = d.toISOString().slice(5, 10);
+  }
+  return { train, log, total: train + log, lastDay };
+}
+
+// 把 openid 从同一号码的所有空间里摘掉（另存 / 切换前先断开，避免一个身份挂两份）
+async function detach(phoneHash, openid) {
+  const r = await db.collection('users').where({ phoneHash }).limit(10).get().catch(() => ({ data: [] }));
+  for (const d of (r.data || [])) {
+    const list = (d.boundOpenids || []).filter(x => x !== openid);
+    if (list.length === (d.boundOpenids || []).length) continue;
+    await db.collection('users').doc(d._id).update({ data: { boundOpenids: list, updatedAt: Date.now() } }).catch(() => {});
+  }
+}
+
+// 另存一份：当前 openid 自成一个空间，号码仍绑着，旧空间一动不动
+async function createSpace(openid, phone, phoneHash) {
+  const doc = {
+    _openid: openid,
+    phone: mask(phone),
+    phoneHash,
+    boundOpenids: [openid],
+    secondary: true,
+    updatedAt: Date.now()
+  };
+  await db.collection('users').doc(openid).set({ data: doc }).catch(async () => {
+    await db.collection('users').add({ data: Object.assign({ _id: openid }, doc) }).catch(() => {});
+  });
+  return doc;
+}
+
 /* ---------- 腾讯云短信（TC3-HMAC-SHA256），未配环境变量则明确报未开通 ---------- */
 function tencentSms(phone, code) {
   const sid = process.env.SMS_SECRET_ID;
@@ -192,14 +237,67 @@ exports.main = async (event) => {
       await db.collection('codes').doc(phoneHash).update({ data: { tries: Number(row.tries || 0) + 1 } }).catch(() => {});
       return err('wrong_code');
     }
-    await db.collection('codes').doc(phoneHash).remove().catch(() => {});
+    // 校验通过但先不删码：如果撞上「有旧数据」，还要等用户选合并 / 另存再回来用同一个码
     const ex = await byPhone(phoneHash);
     if (ex) {
+      const st = await statsOf(ex._openid);
+      const localTrain = Math.max(0, Number(event.localTrain) || 0);
+      const localLog = Math.max(0, Number(event.localLog) || 0);
+      const localHas = localTrain + localLog > 0;
+      // 只有「旧空间有真实数据 + 本机也有数据」才值得问一次；任一边空就直接走默认路径
+      if (!event.mode && st.total > 0 && localHas) {
+        return {
+          ok: false, code: 'conflict', phone: mask(phone),
+          stats: {
+            lastDay: st.lastDay, trainCount: st.train, logCount: st.log,
+            localTrain, localLog
+          }
+        };
+      }
+      if (event.mode === 'new') {
+        await detach(phoneHash, OPENID);
+        await createSpace(OPENID, phone, phoneHash);
+        await db.collection('codes').doc(phoneHash).remove().catch(() => {});
+        return { ok: true, phone: mask(phone), merged: false, secondary: true, space: OPENID };
+      }
       const list = await attach(ex, OPENID, phone, phoneHash);
-      return { ok: true, phone: mask(phone), merged: true, devices: list.length };
+      await db.collection('codes').doc(phoneHash).remove().catch(() => {});
+      return { ok: true, phone: mask(phone), merged: true, devices: list.length, space: ex._openid, stats: st };
     }
     await create(OPENID, phone, phoneHash);
-    return { ok: true, phone: mask(phone), merged: false, devices: 1 };
+    await db.collection('codes').doc(phoneHash).remove().catch(() => {});
+    return { ok: true, phone: mask(phone), merged: false, devices: 1, space: OPENID };
+  }
+
+  // 该号码下有哪些数据空间（含各自的量，供设置页「切换」）
+  if (action === 'spaces') {
+    const d = await mine(OPENID);
+    if (!d || !d.phoneHash) return { ok: true, spaces: [] };
+    const r = await db.collection('users').where({ phoneHash: d.phoneHash }).limit(10).get().catch(() => ({ data: [] }));
+    const rows = (r.data || []).filter(x => (x.boundOpenids || []).length || x.secondary);
+    const out = [];
+    for (const x of rows) {
+      const st = await statsOf(x._openid);
+      out.push({
+        id: x._openid, self: x._openid === OPENID, secondary: !!x.secondary,
+        lastDay: st.lastDay, trainCount: st.train, logCount: st.log, total: st.total
+      });
+    }
+    return { ok: true, phone: d.phone || '', current: d._openid, spaces: out };
+  }
+
+  // 切到某个数据空间：先把自己从同号码所有空间摘掉，再挂到目标
+  if (action === 'switch') {
+    const id = String(event.id || '');
+    if (!id) return err('bad_space');
+    const me0 = await mine(OPENID);
+    if (!me0 || !me0.phoneHash) return err('not_bound');
+    const target = await db.collection('users').doc(id).get().catch(() => ({ data: null }));
+    const t = target && target.data;
+    if (!t || t.phoneHash !== me0.phoneHash) return err('bad_space');
+    await detach(me0.phoneHash, OPENID);
+    await attach(t, OPENID, '', '');
+    return { ok: true, space: id, phone: t.phone || '' };
   }
 
   return err('bad_action');

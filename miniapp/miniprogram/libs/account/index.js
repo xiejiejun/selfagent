@@ -9,7 +9,43 @@ function call(data) {
 function me() { return call({ action: 'me' }); }
 function bind(phoneCode) { return call({ action: 'bind', phoneCode: phoneCode }); }
 function send(phone) { return call({ action: 'send', phone: phone }); }
-function claim(phone, code) { return call({ action: 'claim', phone: phone, code: code }); }
+
+// mode: '' 先探一次（撞上有旧数据且本机也有数据时会回 conflict）；'merge' 合并；'new' 另存新空间
+function claim(phone, code, mode) {
+  const c = localCounts();
+  return call({
+    action: 'claim', phone, code,
+    mode: mode || '',
+    localTrain: c.train, localLog: c.log
+  });
+}
+
+function spaces() { return call({ action: 'spaces' }); }
+
+// 本机现在有多少条真实数据：决定要不要弹「合并/另存」
+function localCounts() {
+  try {
+    const store = require('../store/index');
+    const t = store.getTrain() || {};
+    return {
+      train: ((t.records || []).length + (t.cardio || []).length),
+      log: (store.getLogs() || []).length
+    };
+  } catch (e) { return { train: 0, log: 0 }; }
+}
+
+// 切数据空间：先把本机改动推上去（别丢），再清本机实体与水位，最后整库按新空间重拉
+function switchSpace(id) {
+  const sync = require('../sync/index');
+  const store = require('../store/index');
+  return sync.pushAll().then(() => {
+    store.setLogs([]);
+    store.setTrain({});
+    store.setTomb([]);
+    store.setSyncState({});
+    return sync.boot(true);
+  });
+}
 
 // 认领成功后整库重拉一次：先按主身份把云端数据落本机，再把本机改过的推上去
 function resync() {

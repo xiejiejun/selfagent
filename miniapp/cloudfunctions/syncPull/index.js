@@ -24,9 +24,12 @@ async function fetchAll(coll, where) {
 // 换了设备也拉同一份数据：当前 openid 若被手机号绑到某个主身份，就按主身份读。
 async function owner(openid) {
   try {
-    const r = await db.collection('users').where({ boundOpenids: openid }).limit(1).get();
-    const u = r && r.data && r.data[0];
-    if (u && u._openid) return u._openid;
+    const r = await db.collection('users').where({ boundOpenids: openid }).limit(5).get();
+    const list = (r && r.data) || [];
+    if (!list.length) return openid;
+    // 自己名下就有一份空间（比如「另存新空间」）时优先用自己的，避免一个身份挂两份
+    const own = list.filter(u => u._openid === openid)[0];
+    return (own || list[0])._openid;
   } catch (e) { /* users 还没建时按原身份 */ }
   return openid;
 }

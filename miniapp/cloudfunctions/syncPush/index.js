@@ -14,9 +14,12 @@ const BUDGET = 2200; // 单次调用的软预算（ms），到点收尾，剩下
 // 没绑过手机号时原样返回 OPENID，老数据零迁移。
 async function owner(openid) {
   try {
-    const r = await db.collection('users').where({ boundOpenids: openid }).limit(1).get();
-    const u = r && r.data && r.data[0];
-    if (u && u._openid) return u._openid;
+    const r = await db.collection('users').where({ boundOpenids: openid }).limit(5).get();
+    const list = (r && r.data) || [];
+    if (!list.length) return openid;
+    // 自己名下就有一份空间（比如「另存新空间」）时优先用自己的，避免一个身份挂两份
+    const own = list.filter(u => u._openid === openid)[0];
+    return (own || list[0])._openid;
   } catch (e) { /* users 还没建时按原身份 */ }
   return openid;
 }

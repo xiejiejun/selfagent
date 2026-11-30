@@ -27,6 +27,7 @@ Page({
     syncSummary: '',
     panel: '', panelTitle: '', advOpen: false,
     accPhone: '', accMobile: '', accCode: '', accWait: 0, accBusy: false, accTip: '',
+    cfOpen: false, cfPhone: '', cfStats: {}, cfBusy: false, spaces: [], accSkip: false,
     version: 'v0.9',
     sum: { profile: '', prefs: '', train: '', ai: '', data: '', about: '' }
   },
@@ -87,6 +88,10 @@ Page({
   refreshAcc() {
     account.me().then(r => {
       this.setData({ accPhone: (r && r.ok && r.phone) || '' });
+      if (r && r.ok && r.phone) {
+        this._curSpace = r.primary;
+        this.refreshSpaces();
+      }
     });
   },
 
@@ -143,17 +148,114 @@ Page({
     if (!/^1\d{10}$/.test(phone)) { this.setData({ accTip: '手机号看着不对' }); return; }
     if (!/^\d{6}$/.test(code)) { this.setData({ accTip: '验证码是 6 位数字' }); return; }
     this.setData({ accBusy: true, accTip: '正在认领…' });
-    account.claim(phone, code).then(r => {
+    account.claim(phone, code, '').then(r => {
       if (!r || !r.ok) {
-        this.setData({ accBusy: false, accTip: account.say(r) });
+        this.setData({ accBusy: false });
+        if (r && r.code === 'conflict') {
+          // 同一份旧数据「先算了」过：7 天内不再弹卡，改成一行文字出口
+          let sk = {};
+          try { sk = wx.getStorageSync('selfagent_claim_skip_v1') || {}; } catch (e) {}
+          const k = 'p' + r.phone;
+          if (sk[k] && Date.now() - sk[k] < 7 * 24 * 3600 * 1000) {
+            this._cf = { phone, code };
+            this.setData({
+              accSkip: true, accTip: '这份旧数据上次你说先算了，7 天内不再弹；想合并点下面那行。'
+            });
+            return;
+          }
+          this._cf = { phone, code };
+          this.setData({ cfOpen: true, cfPhone: r.phone, cfStats: r.stats, accTip: '', accCode: '', accSkip: false });
+          ui.light();
+          return;
+        }
+        this.setData({ accTip: account.say(r) });
         return;
       }
-      this.setData({ accPhone: r.phone, accBusy: false, accCode: '', accTip: r.merged ? '已找回，正在拉云端数据…' : '已绑定' });
-      wx.showToast({ title: r.merged ? '数据找回中' : '已绑定', icon: 'none' });
-      account.resync().then(s => {
-        this.setData({ accTip: s && s.ok ? '数据已同步到本机' : '数据在拉，稍后自动补上' });
-        this.refresh();
-      });
+      this.afterClaim(r);
+    });
+  },
+
+  // 合并：本机几条推上去、旧空间几十条拉下来，LWW 逐条融合，本机一条不丢
+  cfMerge() {
+    if (!this._cf) return;
+    this.setData({ cfBusy: true });
+    account.claim(this._cf.phone, this._cf.code, 'merge').then(r => {
+      this.setData({ cfBusy: false });
+      if (!r || !r.ok) {
+        if (r && r.code === 'conflict') return; // 理论上不会再来一次
+        wx.showToast({ title: account.say(r) || '没合并成功', icon: 'none' });
+        return;
+      }
+      const s = this.data.cfStats || {};
+      this.setData({ cfOpen: false, accSkip: false });
+      this.afterClaim(r, (s.trainCount || 0) + (s.localTrain || 0), (s.logCount || 0) + (s.localLog || 0));
+    });
+  },
+
+  // 另存：号码仍绑着，旧空间一动不动，本机从零起一份
+  cfNew() {
+    if (!this._cf) return;
+    this.setData({ cfBusy: true });
+    account.claim(this._cf.phone, this._cf.code, 'new').then(r => {
+      this.setData({ cfBusy: false, cfOpen: false, accSkip: false });
+      if (!r || !r.ok) { wx.showToast({ title: account.say(r) || '没成功', icon: 'none' }); return; }
+      this.setData({ accPhone: r.phone, accSkip: false, accTip: '已另存一份，旧数据原样保留' });
+      wx.showToast({ title: '已另存', icon: 'none' });
+      this.refreshSpaces();
+    });
+  },
+
+  cfCancel() {
+    // 记一笔：同一号码 7 天内不再弹这张卡
+    if (this.data.cfPhone) {
+      try {
+        const sk = wx.getStorageSync('selfagent_claim_skip_v1') || {};
+        sk['p' + this.data.cfPhone] = Date.now();
+        wx.setStorageSync('selfagent_claim_skip_v1', sk);
+      } catch (e) {}
+    }
+    this.setData({ cfOpen: false, cfBusy: false, accTip: '' });
+    this._cf = null;
+  },
+
+  afterClaim(r, trainN, logN) {
+    this.setData({ accPhone: r.phone, accCode: '', accSkip: false, accTip: r.merged ? '已找回，正在拉云端数据…' : '已绑定' });
+    wx.showToast({ title: r.merged ? '数据找回中' : '已绑定', icon: 'none' });
+    account.resync().then(s => {
+      const parts = [];
+      if (trainN) parts.push(trainN + ' 条训练');
+      if (logN) parts.push(logN + ' 条日志');
+      this.setData({ accTip: parts.length ? ('已合并：' + parts.join(' · ')) : (s && s.ok ? '数据已同步到本机' : '数据在拉，稍后自动补上') });
+      this.refresh();
+      this.refreshSpaces();
+    });
+  },
+
+  // 同一号码下可能有多个数据空间（另存过就会有两个）
+  refreshSpaces() {
+    account.spaces().then(r => {
+      const list = (r && r.ok && r.spaces) || [];
+      this.setData({ spaces: list.length > 1 ? list : [] });
+    });
+  },
+
+  switchSpace(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id || id === this._curSpace) return;
+    wx.showModal({
+      title: '切换数据空间',
+      content: '会先把本机改动推上去，再清空本机记录、按另一份数据重新拉取。',
+      confirmText: '切换',
+      success: res => {
+        if (!res.confirm) return;
+        this.setData({ accTip: '正在切换…' });
+        account.switchSpace(id).then(() => {
+          this._curSpace = id;
+          this.setData({ accTip: '已切到另一份数据' });
+          this.refresh();
+          this.refreshSpaces();
+        });
+      }
     });
   },
 

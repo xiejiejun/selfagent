@@ -106,6 +106,22 @@
           </view>
         </block>
         <text class="acc-tip" wx:if="{{accTip}}">{{accTip}}</text>
+        <view class="acc-row" wx:if="{{accSkip}}">
+          <text class="acc-bind" bindtap="cfMerge">仍然合并到旧数据</text>
+          <text class="acc-law" bindtap="cfNew">另存一份新的</text>
+        </view>
+
+        <view class="sp" wx:if="{{accPhone && spaces.length}}">
+          <text class="sp-t">数据空间</text>
+          <view class="sp-row {{item.self ? 'on' : ''}}" wx:for="{{spaces}}" wx:key="id" data-id="{{item.id}}" bindtap="switchSpace">
+            <view class="sp-l">
+              <text class="sp-n">{{item.secondary ? '另存的空间' : '主空间'}}{{item.self ? ' · 当前' : ''}}</text>
+              <text class="sp-s">{{item.lastDay ? '最后 ' + item.lastDay : '暂无记录'}} · {{item.trainCount}} 训练 · {{item.logCount}} 日志</text>
+            </view>
+            <text class="sp-go">{{item.self ? '✓' : '切过去'}}</text>
+          </view>
+        </view>
+
         <text class="tip">绑的是「这份数据」，不是账号：换手机用同一个号找回，日常用不打扰。云端只存脱敏号与哈希，明文不落库。</text>
       </view>
     </block>
@@ -282,4 +298,26 @@
     </block>
     </view>
   </scroll-view>
+</view>
+
+<!-- 手机号认领：旧空间有真实数据 + 本机也有数据时才问一次，三个出口 -->
+<view class="cfmask" wx:if="{{cfOpen}}" bindtap="cfCancel"></view>
+<view class="cfsheet" wx:if="{{cfOpen}}">
+  <view class="cf-bar"></view>
+  <text class="cf-t">该手机号下有一份旧数据</text>
+  <view class="cf-card">
+    <text class="cf-l">旧数据 · {{cfPhone}}</text>
+    <text class="cf-v">最后记录 {{cfStats.lastDay || '—'}} · {{cfStats.trainCount || 0}} 条训练 · {{cfStats.logCount || 0}} 条日志</text>
+    <text class="cf-l mt">本机当前</text>
+    <text class="cf-v">{{cfStats.localTrain || 0}} 条训练 · {{cfStats.localLog || 0}} 条日志</text>
+  </view>
+  <view class="cf-p {{cfBusy ? 'off' : ''}}" bindtap="cfMerge">
+    <text class="cf-p-t">合并到这份旧数据</text>
+    <text class="cf-p-s">本机新记录会追加进去，按时间取较新的一份，一条都不丢</text>
+  </view>
+  <view class="cf-g {{cfBusy ? 'off' : ''}}" bindtap="cfNew">
+    <text class="cf-g-t">另存一份新数据空间</text>
+    <text class="cf-g-s">手机号仍绑定，但不动旧的那份，以后可切回</text>
+  </view>
+  <text class="cf-x" bindtap="cfCancel">先算了，我再想想</text>
 </view>
