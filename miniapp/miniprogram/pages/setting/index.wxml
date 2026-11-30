@@ -86,6 +86,28 @@
       </view>
       <view class="pbtn" bindtap="saveProfile">保存资料</view>
       <text class="tip">只存在本机，导出数据时会一并带上。</text>
+
+      <view class="acc">
+        <view class="acc-h">
+          <text class="acc-t">手机号</text>
+          <text class="acc-v {{accPhone ? 'on' : ''}}">{{accPhone || '未绑定'}}</text>
+        </view>
+        <block wx:if="{{!accPhone}}">
+          <button class="acc-one" open-type="getPhoneNumber" bindgetphonenumber="onGetPhone" disabled="{{accBusy}}">一键绑定手机号</button>
+          <view class="acc-or"><text>或者用验证码</text></view>
+          <view class="acc-in">
+            <input class="acc-i" type="number" maxlength="11" value="{{accMobile}}" bindinput="onAccMobile" placeholder="手机号" />
+            <input class="acc-i sm" type="number" maxlength="6" value="{{accCode}}" bindinput="onAccCode" placeholder="6 位验证码" />
+            <text class="acc-send {{accWait ? 'off' : ''}}" bindtap="sendAccCode">{{accWait ? accWait + 's' : '发送'}}</text>
+          </view>
+          <view class="acc-row">
+            <text class="acc-bind {{accBusy ? 'off' : ''}}" bindtap="claimAcc">绑定 / 换设备找回</text>
+            <text class="acc-law" bindtap="openPrivacy">《隐私政策》</text>
+          </view>
+        </block>
+        <text class="acc-tip" wx:if="{{accTip}}">{{accTip}}</text>
+        <text class="tip">绑的是「这份数据」，不是账号：换手机用同一个号找回，日常用不打扰。云端只存脱敏号与哈希，明文不落库。</text>
+      </view>
     </block>
 
     <!-- 记录偏好 -->

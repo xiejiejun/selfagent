@@ -117,3 +117,24 @@
 .sec { display: flex; align-items: center; justify-content: space-between; margin: 22rpx 0 10rpx; }
 .sec-t { font-size: 21rpx; color: #A9B3AF; }
 
+
+
+/* 手机号 · 跨设备认领 */
+.acc { margin-top: 22rpx; padding-top: 18rpx; border-top: 1rpx solid #F4F7F6; }
+.acc-h { display: flex; align-items: center; justify-content: space-between; }
+.acc-t { font-size: 24rpx; color: #14181A; font-weight: 600; }
+.acc-v { font-size: 23rpx; color: #A9B3AF; }
+.acc-v.on { color: #12A594; font-weight: 600; }
+.acc-one { margin-top: 14rpx; height: 76rpx; line-height: 76rpx; text-align: center; background: #EAF6F3; color: #12A594; border-radius: 14rpx; font-size: 26rpx; font-weight: 600; border: none; padding: 0; }
+.acc-one::after { border: none; }
+.acc-or { text-align: center; margin: 14rpx 0 10rpx; font-size: 19rpx; color: #A9B3AF; }
+.acc-in { display: flex; align-items: center; gap: 10rpx; }
+.acc-i { flex: 1; height: 68rpx; background: #F4F7F6; border-radius: 12rpx; padding: 0 18rpx; font-size: 24rpx; color: #14181A; }
+.acc-i.sm { flex: 0 0 190rpx; }
+.acc-send { flex: none; width: 120rpx; height: 68rpx; line-height: 68rpx; text-align: center; font-size: 22rpx; color: #12A594; background: #EAF6F3; border-radius: 12rpx; }
+.acc-send.off { color: #A9B3AF; background: #F4F7F6; }
+.acc-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14rpx; }
+.acc-bind { font-size: 24rpx; color: #12A594; font-weight: 600; }
+.acc-bind.off { color: #A9B3AF; }
+.acc-law { font-size: 20rpx; color: #8A9490; }
+.acc-tip { display: block; margin-top: 12rpx; font-size: 20rpx; color: #B07A18; line-height: 1.5; }

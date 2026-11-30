@@ -5,6 +5,7 @@ const settings = require('../../libs/settings');
 const ui = require('../../libs/ui');
 const polish = require('../../libs/aipolish');
 const decision = require('../../libs/decision');
+const account = require('../../libs/account/index');
 const LIB = require('../../libs/data/lib');
 
 const PANEL_TITLE = { profile: '个人档案', prefs: '记录偏好', train: '训练设置', ai: '动作与 AI', data: '数据', about: '关于' };
@@ -25,6 +26,7 @@ Page({
     stepOpts: [0.5, 1, 2.5, 5],
     syncSummary: '',
     panel: '', panelTitle: '', advOpen: false,
+    accPhone: '', accMobile: '', accCode: '', accWait: 0, accBusy: false, accTip: '',
     version: 'v0.9',
     sum: { profile: '', prefs: '', train: '', ai: '', data: '', about: '' }
   },
@@ -41,6 +43,7 @@ Page({
     ui.light();
     this.setData({ panel: p, panelTitle: PANEL_TITLE[p] || '', bodyH: 0 });
     this.fitPanel();
+    if (p === 'profile') this.refreshAcc();
   },
 
   // 弹窗内容超过一屏时，scroll-view 必须有确定高度才滚得动：
@@ -79,6 +82,82 @@ Page({
     ui.light();
     this.setData({ advOpen: !this.data.advOpen });
   },
+
+  /* ---------- 手机号：跨设备认领（openid 仍是主身份，只是加一把钥匙） ---------- */
+  refreshAcc() {
+    account.me().then(r => {
+      this.setData({ accPhone: (r && r.ok && r.phone) || '' });
+    });
+  },
+
+  onGetPhone(e) {
+    const code = e && e.detail && e.detail.code;
+    if (!code) {
+      this.setData({ accTip: '手机号授权被取消了，用验证码也行' });
+      return;
+    }
+    this.setData({ accBusy: true, accTip: '正在校验手机号…' });
+    account.bind(code).then(r => {
+      if (!r || !r.ok) {
+        this.setData({ accBusy: false, accTip: account.say(r) });
+        return;
+      }
+      this.setData({ accPhone: r.phone, accBusy: false, accTip: r.merged ? '已挂到这份数据上' : '' });
+      wx.showToast({ title: r.merged ? '已关联' : '已绑定', icon: 'none' });
+      if (r.merged) account.resync();
+    });
+  },
+
+  onAccMobile(e) { this.setData({ accMobile: e.detail.value }); },
+  onAccCode(e) { this.setData({ accCode: e.detail.value }); },
+
+  sendAccCode() {
+    const phone = String(this.data.accMobile || '').trim();
+    if (!/^1\d{10}$/.test(phone)) { this.setData({ accTip: '手机号看着不对' }); return; }
+    if (this.data.accWait > 0) return;
+    this.setData({ accTip: '发送中…' });
+    account.send(phone).then(r => {
+      if (!r || !r.ok) {
+        this.setData({ accTip: account.say(r), accWait: Number((r && r.wait) || 0) });
+        if (r && r.code === 'too_fast') this.countAcc(r.wait);
+        return;
+      }
+      this.setData({ accTip: '验证码已发出，5 分钟内有效' });
+      this.countAcc(Number(r.wait) || 60);
+    });
+  },
+
+  countAcc(n) {
+    if (this._accTimer) clearInterval(this._accTimer);
+    this.setData({ accWait: Math.max(0, Number(n) || 0) });
+    this._accTimer = setInterval(() => {
+      const v = this.data.accWait - 1;
+      if (v <= 0) { clearInterval(this._accTimer); this._accTimer = null; this.setData({ accWait: 0 }); }
+      else this.setData({ accWait: v });
+    }, 1000);
+  },
+
+  claimAcc() {
+    const phone = String(this.data.accMobile || '').trim();
+    const code = String(this.data.accCode || '').trim();
+    if (!/^1\d{10}$/.test(phone)) { this.setData({ accTip: '手机号看着不对' }); return; }
+    if (!/^\d{6}$/.test(code)) { this.setData({ accTip: '验证码是 6 位数字' }); return; }
+    this.setData({ accBusy: true, accTip: '正在认领…' });
+    account.claim(phone, code).then(r => {
+      if (!r || !r.ok) {
+        this.setData({ accBusy: false, accTip: account.say(r) });
+        return;
+      }
+      this.setData({ accPhone: r.phone, accBusy: false, accCode: '', accTip: r.merged ? '已找回，正在拉云端数据…' : '已绑定' });
+      wx.showToast({ title: r.merged ? '数据找回中' : '已绑定', icon: 'none' });
+      account.resync().then(s => {
+        this.setData({ accTip: s && s.ok ? '数据已同步到本机' : '数据在拉，稍后自动补上' });
+        this.refresh();
+      });
+    });
+  },
+
+  openPrivacy() { wx.navigateTo({ url: '/pages/privacy/index' }); },
 
   refresh() {
     const p = store.getProfile() || {};

@@ -1,3 +1,4 @@
+
 {
   "pages": [
     "pages/home/index",
@@ -22,7 +23,8 @@
     "pages/cam/index",
     "pages/reviewhub/index",
     "pages/apiconfig/index",
-    "pages/agent-report/index"
+    "pages/agent-report/index",
+    "pages/privacy/index"
   ],
   "window": {
     "backgroundTextStyle": "dark",

@@ -20,6 +20,8 @@ App({
     this.cleanLegacyClipCache();
     // 登录即同步：云开发自带 openid，无需用户绑定账号
     this.autoSync(true);
+    // 换设备兜底：本机空、也没绑手机号 → 问一次要不要找回
+    this.lookForOldData();
   },
 
   onShow() {
@@ -59,6 +61,46 @@ App({
           console.warn('[notify] touch 上报失败', err && (err.errMsg || err.message));
         });
     }
+  },
+
+  // 换设备兜底：只有「本机一条数据都没有 + 没绑手机号 + 没问过」才问一次，
+  // 老用户日常使用完全不打扰。
+  lookForOldData() {
+    if (!this.globalData.cloudReady) return;
+    let asked = false;
+    try { asked = !!wx.getStorageSync('selfagent_olddata_asked_v1'); } catch (e) {}
+    if (asked) return;
+    setTimeout(() => {
+      let has = 0;
+      try {
+        const store = require('./libs/store/index');
+        const train = store.getTrain() || {};
+        has = (store.getLogs() || []).length + (train.records || []).length + (train.cardio || []).length;
+      } catch (e) { return; }
+      if (has > 0) return;
+      const account = require('./libs/account/index');
+      account.me().then(r => {
+        if (!r || !r.ok) return;
+        if (r.phone) return; // 已绑过，数据会自己下来
+        try { wx.setStorageSync('selfagent_olddata_asked_v1', 1); } catch (e) {}
+        wx.showModal({
+          title: '这台手机还没有记录',
+          content: '如果之前用另一台手机记过，可以用手机号把那份数据找回。没有的话直接开始就行。',
+          confirmText: '找回数据',
+          cancelText: '直接开始',
+          success: res => {
+            if (!res.confirm) return;
+            wx.switchTab({ url: '/pages/setting/index' });
+            setTimeout(() => {
+              try {
+                const p = getCurrentPages().pop();
+                if (p && p.openPanel) p.openPanel({ currentTarget: { dataset: { p: 'profile' } } });
+              } catch (e) {}
+            }, 400);
+          }
+        });
+      });
+    }, 2500);
   },
 
   // 进前台 / 换设备后拉一次云端增量，再把本机改过的实体推上去

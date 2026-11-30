@@ -1,0 +1,6 @@
+.wrap { padding: 28rpx 32rpx 60rpx; background: #fff; min-height: 100vh; }
+.h1 { display: block; font-size: 34rpx; font-weight: 600; color: #14181A; }
+.up { display: block; margin-top: 8rpx; font-size: 20rpx; color: #A9B3AF; }
+.h2 { display: block; margin: 28rpx 0 8rpx; font-size: 26rpx; font-weight: 600; color: #14181A; }
+.p { display: block; margin-top: 8rpx; font-size: 24rpx; line-height: 1.75; color: #5B6461; }
+.foot { display: block; margin-top: 34rpx; font-size: 21rpx; line-height: 1.7; color: #A9B3AF; }

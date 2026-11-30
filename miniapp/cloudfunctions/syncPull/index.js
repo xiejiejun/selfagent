@@ -21,8 +21,19 @@ async function fetchAll(coll, where) {
   return out;
 }
 
+// 换了设备也拉同一份数据：当前 openid 若被手机号绑到某个主身份，就按主身份读。
+async function owner(openid) {
+  try {
+    const r = await db.collection('users').where({ boundOpenids: openid }).limit(1).get();
+    const u = r && r.data && r.data[0];
+    if (u && u._openid) return u._openid;
+  } catch (e) { /* users 还没建时按原身份 */ }
+  return openid;
+}
+
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
+  const OWNER = await owner(OPENID);
   const since = event.since || {};
   const kinds = Array.isArray(event.kinds) && event.kinds.length
     ? event.kinds
@@ -34,7 +45,7 @@ exports.main = async (event) => {
     const sinceTs = Number(since[kind]) || 0;
 
     if (SNAPS.indexOf(kind) >= 0) {
-      const rows = await fetchAll('snapshots', { _openid: OPENID, kind, ts: _.gt(sinceTs) });
+      const rows = await fetchAll('snapshots', { _openid: OWNER, kind, ts: _.gt(sinceTs) });
       if (rows.length) {
         const row = rows[rows.length - 1];
         data[kind] = row.payload;
@@ -44,13 +55,13 @@ exports.main = async (event) => {
     }
 
     if (kind === 'logs') {
-      const rows = await fetchAll('events', { _openid: OPENID, kind: 'logs', ts: _.gt(sinceTs) });
+      const rows = await fetchAll('events', { _openid: OWNER, kind: 'logs', ts: _.gt(sinceTs) });
       data.logs = rows.map(d => Object.assign({}, d.payload, { ts: d.ts }));
       continue;
     }
 
     if (kind === 'train') {
-      const rows = await fetchAll('events', { _openid: OPENID, kind: 'train', ts: _.gt(sinceTs) });
+      const rows = await fetchAll('events', { _openid: OWNER, kind: 'train', ts: _.gt(sinceTs) });
       data.train = {
         records: rows.filter(d => d.sub !== 'cardio').map(d => Object.assign({}, d.payload, { ts: d.ts })),
         cardio: rows.filter(d => d.sub === 'cardio').map(d => Object.assign({}, d.payload, { ts: d.ts }))
@@ -58,6 +69,6 @@ exports.main = async (event) => {
     }
   }
 
-  const st = await db.collection('sync_state').doc(OPENID).get().catch(() => ({ data: null }));
+  const st = await db.collection('sync_state').doc(OWNER).get().catch(() => ({ data: null }));
   return { ok: true, serverTs: (st.data && st.data.ts) || Date.now(), metaTs, data };
 };
