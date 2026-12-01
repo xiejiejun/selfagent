@@ -278,7 +278,6 @@ Page({
       dotTip: !wx.getStorageSync('selfagent_dot_tip_seen')
     }, () => this.drawOrb());
 
-    this.autoDaily(dec);
     this.maybeDailyAi(dec);
     this.maybeAiInsight();
   },
@@ -292,14 +291,7 @@ Page({
   },
 
   // L3：授权后，今日简报的推荐直接执行（每天一次，改动可撤销）
-  autoDaily(dec) {
-    if (!dec || !decision.autoOn()) return;
-    if (dec.done || dec.restDay) return;
-    if (decision.autoDone() === 'plan') return;
-    if (!dec.options.some(o => o.key === 'plan')) return;
-    decision.setAutoDone('plan');
-    setTimeout(() => this.applyDaily({ currentTarget: { dataset: { k: 'plan' } } }, true), 300);
-  },
+  // 打开首页不再自动把推荐写进今天的计划：AI 只出建议，写入必须由用户点「开始今天」
 
   // 决策卡点击：每个选项都是一个可执行动作
   onDecisionPick(e) {

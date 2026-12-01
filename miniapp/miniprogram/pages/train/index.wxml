@@ -81,7 +81,9 @@
             <text class="dot {{idx < item.doneN ? 'on' : ''}}" wx:for="{{item.groups}}" wx:for-item="g" wx:for-index="idx" wx:key="no"></text>
           </view>
           <text class="cdmark" wx:if="{{item.isCardio && item.cdMode !== 'sets'}}">{{item.cdMin}}′</text>
-          <text class="more" data-uid="{{item.uid}}" catchtap="openRowMenu">⋯</text>
+          <view class="more-hit" data-uid="{{item.uid}}" catchtap="openRowMenu">
+            <text class="more">⋯</text>
+          </view>
           <text class="ar">▸</text>
         </view>
 

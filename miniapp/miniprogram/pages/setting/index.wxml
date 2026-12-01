@@ -199,11 +199,7 @@
         <switch checked="{{pureData}}" color="#12A594" bindchange="togglePure" />
       </view>
 
-      <view class="srow">
-        <text class="sl">允许 AI 直接调整计划</text>
-        <switch checked="{{agentAuto}}" color="#12A594" bindchange="toggleAgentAuto" />
-      </view>
-      <text class="tip">关着：每条建议都要你点一下才执行（L2）。开着：今日简报与下周排布会自动套用，所有改动都记在下面的操作日志里，可逐条撤销。</text>
+      <text class="tip">AI 只给建议，往计划里写东西一定要你点一下（首页「开始今天」/ 计划里的「套用」）。</text>
 
       <view class="mem">
         <view class="mem-h">

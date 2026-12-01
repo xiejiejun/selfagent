@@ -78,7 +78,7 @@
 .ex.closed .grip { height: 48rpx; line-height: 48rpx; }
 .ex.closed .dots { gap: 4rpx; }
 .ex.closed .dot { width: 8rpx; height: 8rpx; }
-.ex.closed .more { font-size: 26rpx; padding: 2rpx 8rpx; }
+.ex.closed .more { font-size: 30rpx; }
 .ex.closed .ar { font-size: 20rpx; }
 .ex.closed .line.one { font-size: 20rpx; max-width: 42vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ex-main { flex: 1; min-width: 0; }
@@ -104,7 +104,18 @@
 .dot.on { background: #3DDCBF; }
 .cdmark { font-size: 22rpx; color: #12A594; }
 
-.more { font-size: 30rpx; color: #7E8A87; padding: 6rpx 12rpx; border-left: 1rpx solid #E7ECEA; margin-left: 6rpx; }
+/* 动作行右侧 ⋯：外面一层透明的 96×88rpx 命中区（纵向负 margin 撑出高，不改行高），
+   里面是看得见的浅底小按钮；原来只有 ~20×28rpx，真机上极难点中 */
+.more-hit {
+  width: 96rpx; min-width: 96rpx; height: 88rpx; margin: -16rpx 0 -16rpx 6rpx;
+  display: flex; align-items: center; justify-content: center;
+}
+.more {
+  width: 96rpx; height: 56rpx;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 34rpx; color: #5F6B68; background: #F2F6F5; border-radius: 12rpx;
+}
+.more-hit:active .more { background: #E4EDEA; }
 .ar { font-size: 22rpx; color: #C9D0CD; }
 .ex.open .ar { transform: rotate(90deg); color: #12A594; }
 
@@ -191,7 +202,12 @@
 .set { position: relative; }
 .mid { flex: 1; display: flex; align-items: center; gap: 10rpx; min-width: 0; flex-wrap: wrap; }
 .mid .txt { flex: none; }
-.gmore { font-size: 26rpx; color: #B6BEBB; padding: 4rpx 8rpx; }
+.gmore {
+  width: 72rpx; min-width: 72rpx; height: 56rpx;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30rpx; color: #98A29F; background: #F4F8F7; border-radius: 10rpx;
+}
+.gmore:active { background: #E4EDEA; }
 .mark.on { color: #12A594; }
 .gtag { font-size: 17rpx; color: #C77DB3; background: #FBF1F7; border-radius: 6rpx; padding: 2rpx 8rpx; }
 .gtag.side { color: #6D8CFF; background: #F1F4FF; }

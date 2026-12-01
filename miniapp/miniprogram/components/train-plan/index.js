@@ -192,20 +192,10 @@ Component({
         weekDone: week.reduce((a, d) => a + d.done, 0),
         weekly: wd,
         weeklyOpen: weekOpen
-      }, () => { if (weekOpen) this.autoWeekly(wd); });
+      }, () => {});
     },
 
-    // L3：周日或周目标达成时自动套用下周排布（每天一次，可撤销）
-    autoWeekly(wd) {
-      if (!decision.autoOn() || !wd) return;
-      if (decision.autoDone() === 'weekly') return;
-      const isSunday = new Date().getDay() === 0;
-      const goalDays = this.data.days || 3;
-      const weekTrain = (this.data.week || []).filter(d => d.ok).length;
-      if (!isSunday && weekTrain < goalDays) return;
-      decision.setAutoDone('weekly');
-      this.applyWeekly(true);
-    },
+    // 自动套用已撤掉：AI 不再在打开页面时自己往计划里写东西，只给建议，套用要用户点
 
     // 一键套用下周排布（写进计划文本 + 周天数）
     applyWeekly(auto) {
