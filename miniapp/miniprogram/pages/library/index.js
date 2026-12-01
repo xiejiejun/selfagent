@@ -1,4 +1,5 @@
 const data = require('../../libs/data/index');
+const engine = require('../../libs/engine/index');
 const store = require('../../libs/store/index');
 const actions = require('../../libs/actions');
 const cloudurl = require('../../libs/cloudurl');
@@ -127,7 +128,23 @@ Page({
     if (this.data.favOnly) list = list.filter(function (e) { return favs.indexOf(e.id) >= 0; });
     list = mine.concat(list);
 
+    // 练过的动作：打「练过 N 次」标，并排到前面（正在搜索时保持相关性顺序，只打标不重排）
+    const hist = engine.trainHistory(store.getTrain());
+    this.hist = hist;
+    if (!kw) {
+      const order = {};
+      list.forEach(function (e, i) { order[e.id] = i; });
+      list = list.slice().sort(function (a, b) {
+        const ha = engine.histOf(hist, a.id, a.n);
+        const hb = engine.histOf(hist, b.id, b.n);
+        if (!!ha !== !!hb) return ha ? -1 : 1;
+        if (ha && hb && ha.last !== hb.last) return ha.last < hb.last ? 1 : -1;
+        return order[a.id] - order[b.id];
+      });
+    }
+
     this.all = list;
+    const trainedN = list.filter(function (e) { return !!engine.histOf(hist, e.id, e.n); }).length;
     // migRound 只在页面生命周期内累计，不随每次 refresh 清零，避免无限循环抢渲染
     if (typeof this.migRound !== 'number') this.migRound = 0;
     const visible = list.slice(0, PAGE_SIZE).map(e => this.card(e, favs, names));
@@ -139,6 +156,7 @@ Page({
       hasMore: list.length > visible.length,
       noImg: visible.filter(c => !c.fileID).length,
       src: 'kw',
+      trainedN: trainedN,
       srcLabel: list.length ? '命中 ' + list.length + ' 个动作' : '',
       aiChips: [], clar: [], clarQ: '', miss: [], missText: '', aiErr: '',
       condKind: '', condOpts: []
@@ -149,6 +167,7 @@ Page({
   card(e, favs, names) {
     // 渲染层只认 http(s)：cloud:// 交给 placeholder，等 fillImages 换成临时链接再渲染
     const raw = this.media[e.id] || e.img || e.fileID || '';
+    const h = engine.histOf(this.hist, e.id, e.n);
     return {
       id: e.id,
       n: (names && names[e.id]) || e.n,
@@ -158,7 +177,10 @@ Page({
       fileID: String(raw).indexOf('cloud://') === 0 ? '' : raw,
       fav: favs.indexOf(e.id) >= 0,
       mine: !!e.mine || String(e.id || '').indexOf('my') === 0,
-      why: e.why || ''
+      why: e.why || '',
+      trained: !!h,
+      histN: h ? h.n : 0,
+      histLast: h ? engine.shortDate(h.last) : ''
     };
   },
 
@@ -559,6 +581,7 @@ Page({
     let cid = '';
     try { cid = (this.clip.url ? this.clip.url(ex.id) : '') || ''; } catch (err) { cid = ''; }
     const poster = this.media[ex.id] || ex.img || ex.fileID || '';
+    const h = engine.histOf(this.hist || engine.trainHistory(store.getTrain()), ex.id, ex.n);
     const isCloud = String(poster).indexOf('cloud://') === 0;
     const isCloudClip = String(cid).indexOf('cloud://') === 0;
     this.setData({
@@ -575,7 +598,8 @@ Page({
         // cloud:// 直接给 <image>/<video> 必挂（渲染层按相对路径请求），先空着，换到 https 再填
         fileID: isCloud ? '' : poster,
         clipID: isCloudClip ? '' : cid,
-        fav: favs.indexOf(ex.id) >= 0
+        fav: favs.indexOf(ex.id) >= 0,
+        histLine: h ? ('练过 ' + h.n + ' 次 · 最近 ' + engine.shortDate(h.last)) : ''
       },
       nameDraft: names[ex.id] || ex.n,
       clipReady: false

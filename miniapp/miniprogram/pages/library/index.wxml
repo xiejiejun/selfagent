@@ -45,7 +45,7 @@
   <text class="srcnote err" wx:if="{{!busy && aiErr}}">{{aiErr}}</text>
 
   <view class="meta">
-    <text>共 {{total}} 个动作 · 当前 {{shown}}</text>
+    <text>共 {{total}} 个动作 · 当前 {{shown}}{{trainedN ? ' · 已练 ' + trainedN : ''}}</text>
     <text wx:if="{{noImg > 0}}" class="warn">{{noImg}} 个无图</text>
     <text wx:if="{{imgTotal > 0}}" class="prog">图 {{imgDone}}/{{imgTotal}}</text>
     <text class="mylib" bindtap="toMylib">＋ 我的动作</text>
@@ -67,6 +67,7 @@
       </view>
       <text class="star {{item.fav ? 'on' : ''}}" data-id="{{item.id}}" catchtap="star">{{item.fav ? '★' : '☆'}}</text>
       <text class="mine" wx:if="{{item.mine}}">自定义</text>
+      <text class="trained" wx:if="{{item.trained}}">练过 {{item.histN}} 次 · {{item.histLast}}</text>
       <view class="cover">
         <text class="n">{{item.n}}</text>
         <text class="p">{{item.p}} · {{item.e || '自重'}}</text>
@@ -102,6 +103,7 @@
           <text class="tag alias" wx:if="{{detail.alias}}">已改名</text>
           <text class="tag alias" wx:if="{{detail.mine}}">自定义</text>
         </view>
+        <text class="d-hist" wx:if="{{detail.histLine}}">{{detail.histLine}}</text>
 
         <view class="d-row">
           <input class="d-name" value="{{nameDraft}}" bindinput="onNameInput" maxlength="20" placeholder="动作名称" />

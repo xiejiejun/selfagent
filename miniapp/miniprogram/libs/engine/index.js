@@ -462,6 +462,42 @@ function lastPerf(train, exId, name, beforeDate) {
   return { date: hit.date, groups: gs, sets: gs.length, top: top };
 }
 
+// 练过的动作索引：按 exId 与动作名两套键统计「练过几次（按日期去重）」与最近一次日期
+// 名字键兜住没存 exId 的老记录；两组键在 histOf 里取更全的那份
+function trainHistory(train) {
+  const seen = {};
+  const put = (key, date) => {
+    if (!key || !date) return;
+    const o = seen[key] || (seen[key] = { dates: {}, last: '' });
+    o.dates[date] = 1;
+    if (date > o.last) o.last = date;
+  };
+  (((train && train.records) || [])).forEach(r => {
+    if (!r) return;
+    if (r.exId) put('i:' + r.exId, r.date);
+    if (r.name) put('n:' + r.name, r.date);
+  });
+  (((train && train.cardio) || [])).forEach(c => {
+    if (!c) return;
+    if (c.exId) put('i:' + c.exId, c.date);
+    if (c.name) put('n:' + c.name, c.date);
+  });
+  const out = {};
+  Object.keys(seen).forEach(k => { out[k] = { n: Object.keys(seen[k].dates).length, last: seen[k].last }; });
+  return out;
+}
+
+// 按 exId 优先、缺了再用同名，取 { n, last }；都没练过返回 null
+function histOf(hist, exId, name) {
+  if (!hist) return null;
+  const a = exId ? hist['i:' + exId] : null;
+  const b = name ? hist['n:' + name] : null;
+  if (!a && !b) return null;
+  if (!a) return b;
+  if (!b) return a;
+  return { n: a.n > b.n ? a.n : b.n, last: a.last > b.last ? a.last : b.last };
+}
+
 function shortDate(dk) {
   const d = new Date(dk + 'T00:00:00');
   return (d.getMonth() + 1) + '-' + pad2(d.getDate());
@@ -473,7 +509,7 @@ function fmtTime(iso) {
 }
 
 module.exports = {
-  pad2, dayKey, uid, ensureTrain, ensureGroups, lastPerf,
+  pad2, dayKey, uid, ensureTrain, ensureGroups, lastPerf, trainHistory, histOf,
   isUniName, uniOf, setVolume, wText,
   stDayItems, cdDayItems, dayItems, dayContent,
   groupLine, summarize, summaryText, fmtSec,
