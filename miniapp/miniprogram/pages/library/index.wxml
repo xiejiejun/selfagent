@@ -50,6 +50,7 @@
     <text wx:if="{{imgTotal > 0}}" class="prog">图 {{imgDone}}/{{imgTotal}}</text>
     <text class="mylib" bindtap="toMylib">＋ 我的动作</text>
   </view>
+  <text class="libtip" wx:if="{{libTip && !busy}}">{{libTip}}</text>
 
   <scroll-view class="chips" scroll-x="true" enhanced="true" show-scrollbar="false">
     <text class="chip {{part === item ? 'on' : ''}}" wx:for="{{parts}}" wx:key="*this" data-p="{{item}}" bindtap="onPart">{{item}}</text>

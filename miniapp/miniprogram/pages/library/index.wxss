@@ -108,6 +108,7 @@
 .d-save { width: 110rpx; height: 78rpx; line-height: 78rpx; text-align: center; border-radius: 14rpx; background: #12A594; color: #fff; font-size: 25rpx; }
 .d-reset { display: block; margin-top: 12rpx; font-size: 22rpx; color: #A9B3AF; }
 .d-hist { display: block; margin-top: 8rpx; font-size: 21rpx; color: #0F8C7E; }
+.libtip { display: block; font-size: 21rpx; color: #0F8C7E; padding: 0 6rpx 8rpx; }
 
 .d-sec { margin-top: 28rpx; font-size: 25rpx; font-weight: 600; color: #14181A; }
 .d-steps { margin-top: 14rpx; }

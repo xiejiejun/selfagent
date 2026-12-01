@@ -22,6 +22,12 @@ function findLabel(slots) {
   return t.join(' · ');
 }
 
+// 自定义动作里练过的也计入全库「练过数」（data.search 不含自定义）
+function trainExtraMine(hist) {
+  const mine = actions.customList() || [];
+  return mine.filter(function (e) { return e && !!engine.histOf(hist, e.id, e.n); }).length;
+}
+
 Page({
   data: {
     q: '',
@@ -144,7 +150,10 @@ Page({
     }
 
     this.all = list;
-    const trainedN = list.filter(function (e) { return !!engine.histOf(hist, e.id, e.n); }).length;
+    const trainedHere = list.filter(function (e) { return !!engine.histOf(hist, e.id, e.n); }).length;
+    // 全库口径的「练过数」：筛选后可能是 0，但库里有练过的动作时要能看出来
+    const allEx = data.search('', '全部', '全部', 100000);
+    const trainedN = allEx.filter(function (e) { return !!engine.histOf(hist, e.id, e.n); }).length + trainExtraMine(hist);
     // migRound 只在页面生命周期内累计，不随每次 refresh 清零，避免无限循环抢渲染
     if (typeof this.migRound !== 'number') this.migRound = 0;
     const visible = list.slice(0, PAGE_SIZE).map(e => this.card(e, favs, names));
@@ -157,6 +166,8 @@ Page({
       noImg: visible.filter(c => !c.fileID).length,
       src: 'kw',
       trainedN: trainedN,
+      trainedHere: trainedHere,
+      libTip: (trainedN && !trainedHere) ? ('这批里没有练过的动作 · 全库已练 ' + trainedN + ' 个') : '',
       srcLabel: list.length ? '命中 ' + list.length + ' 个动作' : '',
       aiChips: [], clar: [], clarQ: '', miss: [], missText: '', aiErr: '',
       condKind: '', condOpts: []
