@@ -1096,7 +1096,17 @@ Page({
   },
 
   // 动作行菜单：改名 / 收藏 / 杠铃片 / 休息秒数 / 删除
+  // 动作行右侧 ⋯：和记录页一致，点了直接弹「编辑动作」浮层
+  editRow(e) {
+    // 长按刚弹过菜单就别再叠一层编辑浮层
+    if (this._menuAt && Date.now() - this._menuAt < 900) { this._menuAt = 0; return; }
+    const ds = (e.currentTarget && e.currentTarget.dataset) || {};
+    this.openEdit({ currentTarget: { dataset: { uid: ds.uid, cardio: ds.cardio } } });
+  },
+
+  // 长按 ⋯ 保留原动作菜单（详情 / 收藏 / 杠铃片 / 休息秒数 / 同部位动作 / 删除）
   openRowMenu(e) {
+    this._menuAt = Date.now();
     const uid = e.currentTarget.dataset.uid;
     const train = engine.ensureTrain(store.getTrain());
     const rec = (train.records || []).find(r => r && r.uid === uid);

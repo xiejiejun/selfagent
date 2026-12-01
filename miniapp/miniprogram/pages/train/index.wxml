@@ -81,7 +81,7 @@
             <text class="dot {{idx < item.doneN ? 'on' : ''}}" wx:for="{{item.groups}}" wx:for-item="g" wx:for-index="idx" wx:key="no"></text>
           </view>
           <text class="cdmark" wx:if="{{item.isCardio && item.cdMode !== 'sets'}}">{{item.cdMin}}′</text>
-          <view class="more-hit" data-uid="{{item.uid}}" catchtap="openRowMenu">
+          <view class="more-hit" data-uid="{{item.uid}}" data-cardio="{{item.isCardio}}" catchtap="editRow" bindlongpress="openRowMenu">
             <text class="more">⋯</text>
           </view>
           <text class="ar">▸</text>
@@ -102,7 +102,7 @@
             <text class="mark {{g.done ? 'on' : ''}}">{{g.done ? '✓' : '待'}}</text>
             <text class="gmore" data-uid="{{item.uid}}" data-i="{{gi}}" catchtap="openSetMenu">⋯</text>
           </view>
-          <text class="hint">长按 ≡ 可拖动排序（有氧一起排）；点组打卡；组行 ⋯ 可暖身/递减/单侧/超级组；动作 ⋯ 可看详情</text>
+          <text class="hint">长按 ≡ 可拖动排序（有氧一起排）；点组打卡；组行 ⋯ 可暖身/递减/单侧/超级组；动作 ⋯ 直接改动作（长按出详情/收藏/删除）</text>
           <view class="focusbtn" data-uid="{{item.uid}}" catchtap="focus">进入专注模式 ›</view>
         </view>
 
