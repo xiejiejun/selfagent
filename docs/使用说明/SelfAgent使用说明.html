@@ -1,0 +1,490 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SelfAgent 自我认知 · 使用说明书</title>
+<style>
+  :root{
+    --green:#2F7F6F;
+    --green-d:#256a5c;
+    --ink:#1f2323;
+    --ink-2:#4b5453;
+    --ink-3:#7c8685;
+    --bg:#f4f6f5;
+    --line:#e3e8e6;
+    --card:#ffffff;
+    --tip:#eaf4f0;
+    --warn:#fdf1e5;
+    --red:#de3c36;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.75;font-size:16px;-webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--green);text-decoration:none;}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px;}
+
+  /* ---------- 封面 ---------- */
+  .cover{background:linear-gradient(160deg,#2F7F6F 0%,#27695d 60%,#1f5750 100%);color:#fff;padding:52px 0 40px;}
+  .cover .kicker{font-size:13px;letter-spacing:.22em;opacity:.8;}
+  .cover h1{font-size:38px;margin:10px 0 6px;font-weight:700;letter-spacing:.01em;}
+  .cover .sub{font-size:17px;opacity:.92;margin:0 0 16px;}
+  .cover .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;opacity:.85;}
+  .cover .meta span{background:rgba(255,255,255,.14);padding:4px 12px;border-radius:999px;}
+
+  .toc{background:#fff;border-radius:18px;padding:18px 22px;margin-top:-24px;position:relative;box-shadow:0 8px 24px rgba(31,35,35,.08);}
+  .toc h2{font-size:14px;margin:0 0 6px;color:var(--ink-3);font-weight:600;letter-spacing:.08em;}
+  .toc ol{margin:0;padding-left:20px;columns:2;column-gap:32px;font-size:15px;}
+  .toc li{margin:4px 0;break-inside:avoid;}
+  .toc li a{color:var(--ink);}
+  .toc li a:hover{color:var(--green);}
+  @media (max-width:760px){ .toc ol{columns:1;} }
+
+  /* ---------- 左侧目录 + 正文 ---------- */
+  .layout{display:grid;grid-template-columns:224px minmax(0,1fr);gap:34px;padding:28px 0 64px;align-items:start;}
+  .side{position:sticky;top:18px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;}
+  .side .t{font-size:12px;color:var(--ink-3);letter-spacing:.1em;margin:0 0 8px 4px;}
+  .side a{display:block;padding:7px 10px;border-radius:9px;color:var(--ink-2);font-size:13.5px;line-height:1.45;}
+  .side a:hover{background:var(--tip);color:var(--green-d);}
+  .side .hint{font-size:11.5px;color:var(--ink-3);margin:10px 0 0 4px;line-height:1.5;}
+  @media (max-width:960px){
+    .layout{grid-template-columns:1fr;gap:16px;}
+    .side{position:static;top:auto;}
+    .side .list{display:flex;flex-wrap:wrap;gap:6px;}
+    .side a{background:#f6f8f7;font-size:12.5px;padding:6px 10px;}
+    .side .hint{display:none;}
+  }
+
+  main{min-width:0;}
+
+  /* 常显区块（上手、附录） */
+  section.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 28px 28px;margin-bottom:22px;}
+  section.box h2{font-size:23px;margin:2px 0 6px;}
+  section.box h2 .num{color:var(--green);font-size:14px;font-weight:600;letter-spacing:.12em;display:block;margin-bottom:4px;}
+
+  /* 可折叠章节 */
+  details.ch{background:#fff;border:1px solid var(--line);border-radius:18px;margin-bottom:10px;overflow:hidden;scroll-margin-top:16px;}
+  section.box{scroll-margin-top:16px;}
+  details.ch[open]{box-shadow:0 6px 20px rgba(31,35,35,.06);}
+  details.ch > summary{
+    list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;
+    padding:16px 22px;outline:none;
+  }
+  details.ch > summary::-webkit-details-marker{display:none;}
+  details.ch > summary:hover{background:#fafbfa;}
+  details.ch .cno{
+    flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:var(--tip);color:var(--green-d);
+    font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  }
+  details.ch .st{flex:1;font-size:19px;font-weight:700;letter-spacing:.01em;color:var(--ink);}
+  details.ch .mt{font-size:12px;color:var(--ink-3);white-space:nowrap;}
+  details.ch > summary::after{
+    content:"展开";font-size:12px;color:var(--green);background:var(--tip);
+    border:1px solid #d4e8e1;border-radius:999px;padding:3px 12px;white-space:nowrap;
+  }
+  details.ch[open] > summary::after{content:"收起";}
+  details.ch[open] > summary{border-bottom:1px solid var(--line);}
+
+  .body{padding:6px 26px 26px;}
+  @media (max-width:600px){
+    details.ch > summary{padding:14px 16px;gap:10px;}
+    details.ch .st{font-size:17px;}
+    details.ch .mt{display:none;}
+    .body{padding:4px 16px 20px;}
+  }
+
+  .goal{background:var(--tip);border-left:4px solid var(--green);border-radius:10px;padding:9px 14px;margin:16px 0 18px;color:#21665a;font-size:14.5px;}
+  .goal b{color:var(--green-d);}
+
+  h3.sub{font-size:13px;color:var(--green-d);letter-spacing:.1em;margin:22px 0 8px;padding-left:10px;border-left:3px solid var(--green);}
+
+  ul.steps{list-style:none;margin:0;padding:0;}
+  ul.steps li{display:flex;gap:10px;align-items:flex-start;margin:9px 0;font-size:15.5px;font-weight:500;}
+  ul.steps li .n{
+    flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;
+    font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:3px;
+  }
+  ul.steps li small{display:block;font-size:12.5px;color:var(--ink-3);font-weight:400;}
+
+  figure{margin:16px 0 22px;text-align:center;}
+  .lead figure img{max-width:280px;}
+  figure img{
+    display:block;margin:0 auto;max-width:320px;width:100%;height:auto;
+    border:1px solid #d9dfdd;border-radius:14px;background:#fff;
+    box-shadow:0 6px 18px rgba(31,35,35,.07);
+  }
+  figcaption{color:var(--ink-3);font-size:12.5px;margin-top:9px;line-height:1.7;}
+
+  .tip,.warn{border-radius:14px;padding:12px 16px;margin:18px 0 0;font-size:14px;}
+  .tip{background:var(--tip);border:1px solid #d4e8e1;color:#1f5f55;}
+  .warn{background:var(--warn);border:1px solid #f3ddc4;color:#7a4a1c;}
+  .tip b,.warn b{display:block;font-size:12px;letter-spacing:.06em;margin-bottom:3px;}
+
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0 4px;}
+  .three div{background:#f6f8f7;border-radius:14px;padding:12px 14px;font-size:14.5px;}
+  .three div b{display:block;color:var(--green-d);margin-bottom:2px;font-size:15px;}
+  @media (max-width:760px){ .three{grid-template-columns:1fr;gap:8px;} }
+
+  /* 附录 */
+  table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top;}
+  th{color:var(--ink-3);font-weight:600;font-size:12.5px;letter-spacing:.05em;}
+  td b{color:var(--green-d);}
+  footer{color:var(--ink-3);font-size:13px;text-align:center;padding:0 0 48px;}
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap">
+    <div class="kicker">USER GUIDE</div>
+    <h1>SelfAgent 自我认知</h1>
+    <p class="sub">练什么、练了多少、有没有变强——每天三条记录，一份看得懂的成绩单。</p>
+    <div class="meta">
+      <span>微信小程序</span>
+      <span>版本 1.0.79</span>
+      <span>更新 2026-12</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc">
+    <h2>目录 · 点标题展开步骤</h2>
+    <ol>
+      <li><a href="#start">3 分钟上手</a></li>
+      <li><a href="#c1">我想完成一次训练</a></li>
+      <li><a href="#c2">我想记一句话</a></li>
+      <li><a href="#c3">我想找一个练背的动作</a></li>
+      <li><a href="#c4">我想看进步、问 AI</a></li>
+      <li><a href="#c5">我想管好数据、换个设置</a></li>
+      <li><a href="#appendix">附录：一页对照表</a></li>
+    </ol>
+  </nav>
+</div>
+
+<div class="wrap layout">
+  <aside class="side">
+    <p class="t">目录</p>
+    <div class="list">
+      <a href="#start">3 分钟上手</a>
+      <a href="#c1">1 · 完成一次训练</a>
+      <a href="#c2">2 · 记一句话</a>
+      <a href="#c3">3 · 找一个动作</a>
+      <a href="#c4">4 · 看进步、问 AI</a>
+      <a href="#c5">5 · 数据与设置</a>
+      <a href="#appendix">附录</a>
+    </div>
+    <p class="hint">点章节标题才展开步骤。</p>
+  </aside>
+
+  <main>
+
+    <!-- ================= 3 分钟上手 ================= -->
+    <section class="box lead" id="start">
+      <h2><span class="num">START</span>3 分钟上手</h2>
+      <figure>
+        <img src="img/home-flow.png" alt="首页：三个箭头分别指向今天的推荐、开始按钮、底部分析">
+        <figcaption>图 0-1　打开就是这个页面：① 今天练什么　② 从这里开练　③ 练完回这里看</figcaption>
+      </figure>
+
+      <div class="three">
+        <div><b>① 推荐</b>卡上已排好今天</div>
+        <div><b>② 开练</b>一组一次长按圆环</div>
+        <div><b>③ 看分析</b>练完回头看变化</div>
+      </div>
+
+      <div class="tip">
+        <b>小贴士</b>
+        不想练也能用：随手记一句今天的状态，同样算「今天有记录」。
+      </div>
+    </section>
+
+    <!-- ================= 第 1 章 ================= -->
+    <details class="ch" id="c1">
+      <summary>
+        <span class="cno">1</span>
+        <span class="st">我想完成一次训练</span>
+        <span class="mt">12 步 · 3 图</span>
+      </summary>
+      <div class="body">
+        <p class="goal"><b>目标：</b>从首页那张卡开始，一组组打卡，最后看到自己练了多少。</p>
+
+        <h3 class="sub">先开练</h3>
+        <ul class="steps">
+          <li><span class="n">1</span><span>看首页第一张卡，它已排好今天</span></li>
+          <li><span class="n">2</span><span>点绿色「开始今天」，进训练页</span></li>
+        </ul>
+        <figure>
+          <img src="img/home-cold.png" alt="首页第一张推荐卡与绿色开始按钮">
+          <figcaption>图 1-1　首页主卡：① 今天练什么　②「开始今天」</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">3</span><span>核对今天几个动作、几组</span></li>
+          <li><span class="n">4</span><span>点深绿色「开始专注训练」</span></li>
+        </ul>
+        <figure>
+          <img src="img/focus-overview.png" alt="从训练页到专注页、休息、编辑动作的连续总览">
+          <figcaption>图 1-2　一张图看完训练全程：训练页 ③ 今天的清单 ④ 开始专注训练 → 专注页 ⑤ 点圆环开始 ⑥ 长按圆环完成 → ⑦ 组间倒数休息 → ⑧ 每行最右的「⋯」→ 编辑卡 ⑨ 点「保存」</figcaption>
+        </figure>
+
+        <h3 class="sub">训练中</h3>
+        <ul class="steps">
+          <li><span class="n">5</span><span>点中间圆环，开始这一组</span></li>
+          <li><span class="n">6</span><span>这组做完，长按圆环记下</span></li>
+          <li><span class="n">7</span><span>组间自动倒数，长按结束休息</span></li>
+          <li><span class="n">8</span><span>想改重量，点动作行右边「⋯」</span></li>
+          <li><span class="n">9</span><span>改完点「保存」，回到清单</span></li>
+        </ul>
+
+        <h3 class="sub">收尾</h3>
+        <ul class="steps">
+          <li><span class="n">10</span><span>12 组练完，出现这次成绩单</span></li>
+          <li><span class="n">11</span><span>点「收工，看记录」回首页</span></li>
+          <li><span class="n">12</span><span>首页改成今天练了多少</span></li>
+        </ul>
+        <figure>
+          <img src="img/finish-overview.png" alt="完成页的成绩单，以及回到首页的今日已练">
+          <figcaption>图 1-3　收尾：⑩ 这次的组数与总重量　⑪ 收工回首页　⑫ 首页的「今日已练」</figcaption>
+        </figure>
+
+        <div class="tip">
+          <b>小贴士</b>
+          中途退出去回消息？回来还是原来那一组、原来的计时。
+        </div>
+      </div>
+    </details>
+
+    <!-- ================= 第 2 章 ================= -->
+    <details class="ch" id="c2">
+      <summary>
+        <span class="cno">2</span>
+        <span class="st">我想记一句话</span>
+        <span class="mt">7 步 · 3 张图</span>
+      </summary>
+      <div class="body">
+        <p class="goal"><b>目标：</b>花 30 秒记下今天的状态，往后能翻出自己的规律。</p>
+
+        <ul class="steps">
+          <li><span class="n">1</span><span>点底部第四个「记录」</span></li>
+          <li><span class="n">2</span><span>在方框里写一句今天怎么样</span><small>训练感受、体重、睡了几小时、情绪，都能写。</small></li>
+          <li><span class="n">3</span><span>点「＋ 补充」展开更多选项</span></li>
+        </ul>
+        <figure>
+          <img src="img/log-input.png" alt="记录页输入框与补充入口">
+          <figcaption>图 2-1　记录页：① 底部「记录」　② 写下今天　③ 展开「＋ 补充」</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">4</span><span>精力一行挑一个档位</span></li>
+          <li><span class="n">5</span><span>情绪一行挑一个档位</span></li>
+          <li><span class="n">6</span><span>点绿色「保存」，这条就记下</span></li>
+        </ul>
+        <figure>
+          <img src="img/log-more.png" alt="补充面板展开，出现精力与情绪两行档位">
+          <figcaption>图 2-2　展开后：④ 精力　⑤ 情绪　⑥ 保存</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">7</span><span>列表里已经能看到这条</span></li>
+        </ul>
+        <figure>
+          <img src="img/log-saved.png" alt="记录列表出现带精力情绪标签的一条">
+          <figcaption>图 2-3　「今天」列表：⑦ 刚记下的这条</figcaption>
+        </figure>
+
+        <div class="tip">
+          <b>小贴士</b>
+          昨晚忘了记？点「记到昨天」，这条算昨天。
+        </div>
+      </div>
+    </details>
+
+    <!-- ================= 第 3 章 ================= -->
+    <details class="ch" id="c3">
+      <summary>
+        <span class="cno">3</span>
+        <span class="st">我想找一个练背的动作</span>
+        <span class="mt">9 步 · 6 张图</span>
+      </summary>
+      <div class="body">
+        <p class="goal"><b>目标：</b>不知道名字也行，用一句人话、一张照片或一个部位找出来。</p>
+
+        <ul class="steps">
+          <li><span class="n">1</span><span>点训练页右上「＋ 添加」</span></li>
+        </ul>
+        <figure>
+          <img src="img/train-entry.png" alt="训练页右上角的加添加按钮">
+          <figcaption>图 3-1　入口：① 训练页右上「＋ 添加」</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">2</span><span>在框里直接打字问</span><small>写「只有哑铃练胸」这种话，它也认。</small></li>
+          <li><span class="n">3</span><span>器械不认识，点右边相机拍一张</span></li>
+          <li><span class="n">4</span><span>不知练什么，点「从动作库添加」</span></li>
+        </ul>
+        <figure>
+          <img src="img/add-sheet.png" alt="添加动作半屏：搜索框、相机、从动作库添加">
+          <figcaption>图 3-2　添加面板：② 搜索框　③ 相机拍器械　④ 从动作库添加</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">5</span><span>顶部标签按部位、器械挑</span></li>
+        </ul>
+        <figure>
+          <img src="img/lib-main.png" alt="动作库首页，两行筛选标签">
+          <figcaption>图 3-3　动作库：⑤ 部位与器械两行标签</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">6</span><span>点「背」，只剩背部动作</span></li>
+        </ul>
+        <figure>
+          <img src="img/lib-part.png" alt="按背部筛选后的动作库">
+          <figcaption>图 3-4　选中「背」：⑥ 只显示背部动作</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">7</span><span>或直接搜「哑铃 练胸」</span></li>
+        </ul>
+        <figure>
+          <img src="img/lib-search.png" alt="一句话搜索哑铃练胸的结果">
+          <figcaption>图 3-5　一句话搜：⑦ 输入框写人话也认</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">8</span><span>点卡片，看动图和要领</span></li>
+          <li><span class="n">9</span><span>点「加入今天训练」排进今天</span></li>
+        </ul>
+        <figure>
+          <img src="img/lib-detail.png" alt="动作详情：动图、要领、加入今天训练">
+          <figcaption>图 3-6　动作详情：⑧ 动图　⑨ 加入今天训练</figcaption>
+        </figure>
+
+        <div class="tip">
+          <b>小贴士</b>
+          搜不到就用搜索框右边的「✦」，把整句话交给它理解。
+        </div>
+      </div>
+    </details>
+
+    <!-- ================= 第 4 章 ================= -->
+    <details class="ch" id="c4">
+      <summary>
+        <span class="cno">4</span>
+        <span class="st">我想看进步、问 AI</span>
+        <span class="mt">9 步 · 4 张图</span>
+      </summary>
+      <div class="body">
+        <p class="goal"><b>目标：</b>知道自己练了多少、练偏哪块、重量有没有涨；有疑问直接问它。</p>
+
+        <ul class="steps">
+          <li><span class="n">1</span><span>记录不满 3 天，先看解锁进度</span></li>
+          <li><span class="n">2</span><span>点「去记一条」补上今天</span></li>
+        </ul>
+        <figure>
+          <img src="img/agent-lock.png" alt="分析页解锁进度，提示再记三天">
+          <figcaption>图 4-1　不到 3 天：① 还差几天　② 去记一条</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">3</span><span>顶部切 7 天、30 天或 90 天</span></li>
+          <li><span class="n">4</span><span>先看「训练量与规律」四格</span><small>训练天数、组数、总容量、有氧分钟。</small></li>
+        </ul>
+        <figure>
+          <img src="img/agent-main.png" alt="分析页顶部区间切换、训练量卡与右下绿色小球">
+          <figcaption>图 4-2　分析页：③ 切时间区间　④ 训练量与规律　⑦ 右下绿色小球</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">5</span><span>再看「部位均衡」六边形</span></li>
+          <li><span class="n">6</span><span>最后看「进步曲线」，可点动作名换</span></li>
+        </ul>
+        <figure>
+          <img src="img/agent-charts.png" alt="分析页部位均衡六边形与进步曲线">
+          <figcaption>图 4-3　往下滑：⑤ 部位均衡　⑥ 进步曲线</figcaption>
+        </figure>
+
+        <ul class="steps">
+          <li><span class="n">7</span><span>点右下绿色小球，打开问 AI</span></li>
+          <li><span class="n">8</span><span>打字问，或点下面四个快捷问题</span></li>
+          <li><span class="n">9</span><span>点「发送」，它用你的数据回答</span></li>
+        </ul>
+        <figure>
+          <img src="img/agent-ask.png" alt="问 AI 面板：输入框、发送、四个快捷问题">
+          <figcaption>图 4-4　问 AI：⑧ 输入或选快捷问题　⑨ 发送</figcaption>
+        </figure>
+
+        <div class="warn">
+          <b>注意</b>
+          分析只认「有记录的日子」：练一次、记一句、复盘一次都算一天，满三天才出图；删掉记录会让天数退回。
+        </div>
+
+        <div class="tip">
+          <b>小贴士</b>
+          问得越具体越有用：把「我该怎么练」换成「这周只练了胸，明天练什么」。
+        </div>
+      </div>
+    </details>
+
+    <!-- ================= 第 5 章 ================= -->
+    <details class="ch" id="c5">
+      <summary>
+        <span class="cno">5</span>
+        <span class="st">我想管好数据、换个设置</span>
+        <span class="mt">4 步 · 1 张图</span>
+      </summary>
+      <div class="body">
+        <p class="goal"><b>目标：</b>知道数据存在哪、什么时候同步、想清空怎么清。</p>
+
+        <ul class="steps">
+          <li><span class="n">1</span><span>点底部最右「我的」</span></li>
+          <li><span class="n">2</span><span>点「训练设置」改休息秒数</span></li>
+          <li><span class="n">3</span><span>看「数据」行：绿点和同步时间</span></li>
+          <li><span class="n">4</span><span>真要重来，点「清空本机数据」</span></li>
+        </ul>
+        <figure>
+          <img src="img/setting-main.png" alt="我的页面：训练设置、数据、清空本机数据">
+          <figcaption>图 5-1　我的：① 底部最右　② 训练设置　③ 数据　④ 清空本机数据</figcaption>
+        </figure>
+
+        <div class="warn">
+          <b>注意</b>
+          数据先存本机，联网后才往云端走。换手机前，先确认「数据」那行是绿点、时间是刚刚。
+        </div>
+      </div>
+    </details>
+
+    <!-- ================= 附录 ================= -->
+    <section class="box" id="appendix">
+      <h2><span class="num">APPENDIX</span>附录：一页对照表</h2>
+      <p style="margin:6px 0 0;color:var(--ink-2);font-size:14.5px;">找不到入口时，按这张表找。</p>
+      <table>
+        <tr><th>你看到的</th><th>在哪里</th><th>它做什么</th></tr>
+        <tr><td><b>今天练胸?</b></td><td>首页最上面</td><td>今天的部位、动作数、组数，点「开始今天」开练</td></tr>
+        <tr><td><b>记一条</b></td><td>首页第二行 / 底部「记录」</td><td>写一句话，可选精力、情绪、标签</td></tr>
+        <tr><td><b>＋ 添加</b></td><td>训练页右上</td><td>搜索、拍照认器械、进动作库</td></tr>
+        <tr><td><b>专注训练</b></td><td>训练页中间深绿条</td><td>一组一组打卡，带计时和组间休息</td></tr>
+        <tr><td><b>⋯</b></td><td>每个动作行的最右</td><td>打开「编辑动作」，改次数和重量</td></tr>
+        <tr><td><b>圆形小球</b></td><td>分析页右下</td><td>问 AI：用自己的数据回答</td></tr>
+        <tr><td><b>数据 · 已同步</b></td><td>我的页第五行</td><td>看记了几条、几个动作、上次同步时间</td></tr>
+        <tr><td><b>清空本机数据</b></td><td>我的页最下面</td><td>记录、训练、复盘一起归零</td></tr>
+      </table>
+      <div class="tip">
+        <b>小贴士</b>
+        截图都来自小程序真实界面；你手机上的数字会不一样，位置是同一处。
+      </div>
+    </section>
+
+    <footer>SelfAgent 自我认知 · 微信小程序使用说明书 · 版本 1.0.79</footer>
+  </main>
+</div>
+
+</body>
+</html>
+
