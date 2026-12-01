@@ -17,7 +17,10 @@
           auto-height
           show-confirm-bar="{{false}}"
         />
-        <text class="qcam" bindtap="goCam" aria-label="拍一张记饮食">📷</text>
+        <view class="qcam" bindtap="goCam" aria-label="拍一张记饮食">
+          <view class="ico-cam"><view class="cam-lens"></view></view>
+          <text class="cam-t">拍照</text>
+        </view>
       </view>
       <view class="hintrow" wx:if="{{infer && !todayCount}}">
         <text class="infer" bindtap="applyInfer">识别为 {{infer.key === 'work' ? '工作' : infer.key === 'fit' ? '健身' : '生活习惯'}}{{infer.tags.length ? ' · ' + infer.tags.join(' / ') : ''}} · 采用</text>

@@ -170,7 +170,23 @@
 /* 饮食入口：输入框行右侧的相机 icon */
 .qrow { display: flex; align-items: flex-end; gap: 8rpx; }
 .qarea { flex: 1; min-width: 0; }
-.qcam { width: 72rpx; height: 72rpx; line-height: 72rpx; text-align: center; font-size: 34rpx; flex: none; opacity: .85; }
+/* 拍照 = 图标 + 「拍照」二字，不再裸放 emoji；胶囊命中区 64rpx 高 */
+.qcam {
+  display: flex; align-items: center; gap: 8rpx; flex: none;
+  height: 64rpx; padding: 0 18rpx; box-sizing: border-box;
+  background: #fff; border: 1rpx solid #DCE3E1; border-radius: 32rpx;
+}
+.qcam:active { background: #F2F6F5; }
+.cam-t { font-size: 22rpx; line-height: 1; color: #5B6461; }
+.ico-cam {
+  position: relative; width: 28rpx; height: 22rpx; box-sizing: border-box;
+  border: 2rpx solid #5B6461; border-radius: 6rpx; flex: none;
+}
+.cam-lens {
+  position: absolute; left: 50%; top: 50%; width: 10rpx; height: 10rpx;
+  margin: -5rpx 0 0 -5rpx; box-sizing: border-box;
+  border: 2rpx solid #5B6461; border-radius: 50%;
+}
 .qright { display: flex; align-items: center; }
 
 .mcard-h { display: flex; align-items: baseline; gap: 6rpx; margin: 14rpx 0 6rpx; min-width: 0; }

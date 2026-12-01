@@ -2,14 +2,29 @@
   <view class="head">
     <view class="datebar">
       <text class="dlabel" bindtap="scrollTop">{{barDate}}</text>
-      <text class="prmini {{prToday ? 'has' : ''}}" bindtap="goPr">{{prTxt}}</text>
       <view class="db-r">
-        <text class="libbtn" bindtap="openPlan">📅</text>
-        <text class="seg-add" bindtap="openAddSheet">＋</text>
+        <view class="pill-hit" bindtap="openPlan">
+          <view class="pill ghost">
+            <view class="ico-cal">
+              <view class="cal-bar"></view>
+              <view class="cal-ck"></view>
+            </view>
+            <text class="pill-t">计划</text>
+          </view>
+        </view>
+        <view class="pill-hit" bindtap="openAddSheet">
+          <view class="pill solid">
+            <view class="ico-plus"><view class="pl-h"></view><view class="pl-v"></view></view>
+            <text class="pill-t">添加</text>
+          </view>
+        </view>
       </view>
     </view>
 
-    <text class="sum">{{summary}}</text>
+    <view class="sumrow">
+      <text class="sum">{{summary}}</text>
+      <text class="prmini {{prToday ? 'has' : ''}}" bindtap="goPr">{{prTxt}}</text>
+    </view>
     <kpi-strip items="{{kpis}}" />
 
     <view class="focusbar" wx:if="{{!empty}}" catchtap="orbFocus">

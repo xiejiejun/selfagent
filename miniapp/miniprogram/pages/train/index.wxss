@@ -34,7 +34,39 @@
 .todaybtn { margin-left: auto; font-size: 24rpx; color: #12A594; }
 .libbtn { margin-left: auto; font-size: 26rpx; padding: 0 6rpx; }
 
-.sum { display: block; margin: 10rpx 0 18rpx; font-size: 25rpx; color: #5B6461; }
+.sumrow { display: flex; align-items: baseline; gap: 12rpx; margin: 10rpx 0 18rpx; }
+.sum { flex: 1; min-width: 0; font-size: 25rpx; color: #5B6461; }
+
+/* 日期行右侧：图标+文字的下沉式胶囊按钮。计划 = ghost 次操作，添加 = 全 App 唯一实心绿主操作 */
+.db-r { margin-left: auto; display: flex; align-items: center; gap: 16rpx; }
+.pill-hit { padding: 12rpx 0; }
+.pill {
+  height: 64rpx; display: flex; align-items: center; gap: 8rpx;
+  padding: 0 22rpx; border-radius: 32rpx; box-sizing: border-box;
+}
+.pill.ghost { background: #fff; border: 1rpx solid #DCE3E1; }
+.pill.ghost:active { background: #F2F6F5; }
+.pill.solid { background: #12A594; }
+.pill.solid:active { background: #0E8A7C; }
+.pill-t { font-size: 22rpx; line-height: 1; }
+.pill.ghost .pill-t { color: #5B6461; }
+.pill.solid .pill-t { color: #fff; }
+.pill-plus { font-size: 26rpx; line-height: 1; color: #fff; font-weight: 600; }
+/* 加号也用 CSS 画：两条 2rpx 白线，比字符更稳 */
+.ico-plus { position: relative; width: 22rpx; height: 22rpx; flex: none; }
+.pl-h { position: absolute; left: 0; right: 0; top: 10rpx; height: 2rpx; background: #fff; border-radius: 1rpx; }
+.pl-v { position: absolute; top: 0; bottom: 0; left: 10rpx; width: 2rpx; background: #fff; border-radius: 1rpx; }
+/* 日历图标用纯 CSS 画（vector，不用 emoji）：方框 + 顶栏 + 勾 */
+.ico-cal {
+  position: relative; width: 26rpx; height: 26rpx; box-sizing: border-box;
+  border: 2rpx solid #5B6461; border-radius: 6rpx; flex: none;
+}
+.cal-bar { position: absolute; left: 0; right: 0; top: 6rpx; height: 2rpx; background: #5B6461; }
+.cal-ck {
+  position: absolute; left: 7rpx; top: 10rpx; width: 10rpx; height: 5rpx;
+  border-left: 2rpx solid #5B6461; border-bottom: 2rpx solid #5B6461;
+  transform: rotate(-45deg);
+}
 
 /* 收藏条：学习成果 → 直接加回今天 */
 .favstrip { white-space: nowrap; margin: 0 0 16rpx; }
@@ -316,10 +348,7 @@
 .ld.on { background: #12A594; }
 
 /* 日期栏 */
-.datebar .prmini { margin-left: 0; flex: none; }
 .datebar .dlabel { max-width: 46vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.db-r { margin-left: auto; display: flex; align-items: center; gap: 10rpx; }
-.db-r .libbtn { margin-left: 0; font-size: 30rpx; padding: 0 6rpx; }
 
 /* ============ 计划 / 添加：共用半屏 sheet ============ */
 .psmask, .asmask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(20,24,26,.42); z-index: 96; }
