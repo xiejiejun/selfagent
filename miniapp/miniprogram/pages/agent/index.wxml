@@ -1,4 +1,22 @@
 <view class="page">
+  <!-- 空态：不满 3 天数据时不上图表，给解锁进度 + 每条将解锁什么 -->
+  <block wx:if="{{!dataOK}}">
+    <view class="lock">
+      <text class="lk-k">✦ 分析</text>
+      <text class="lk-t">再记 {{lockLeft}} 天就有分析</text>
+      <text class="lk-s">现在 {{dataDays}}/3 天有记录。分析只按你自己的记录说话，攒够了才画得出来。</text>
+      <view class="lk-bar"><view class="lk-in" style="width: {{lockPct}}%"></view></view>
+      <view class="lk-list">
+        <view class="lk-i"><text class="lk-n">训练量趋势</text><text class="lk-d">每天练了多少、容量落在哪</text></view>
+        <view class="lk-i"><text class="lk-n">部位均衡</text><text class="lk-d">哪些部位练少了，一目了然</text></view>
+        <view class="lk-i"><text class="lk-n">精力与情绪</text><text class="lk-d">训练和状态的连带关系</text></view>
+        <view class="lk-i"><text class="lk-n">进步曲线 · PR</text><text class="lk-d">同一动作的重量有没有涨</text></view>
+      </view>
+      <view class="lk-cta" bindtap="goLog">去记一条 →</view>
+    </view>
+  </block>
+
+  <block wx:else>
   <view class="head">
     <view class="ranges">
       <text class="rg {{range === 7 ? 'on' : ''}}" data-n="7" bindtap="switchRange">7 天</text>
@@ -226,6 +244,7 @@
     <text class="rl-s">每日复盘 · 周报 · 月度 · 身体数据</text>
     <text class="rl-a">›</text>
   </view>
+  </block>
 </view>
 
 <view class="askmask" wx:if="{{askOpen}}" bindtap="closeAsk">
@@ -279,4 +298,4 @@
   </view>
 </view>
 
-<ask-orb wx:if="{{!askOpen}}" id="askorb" bottom="{{190}}" unread="{{askUnread}}" bind:open="openAsk" />
+<ask-orb wx:if="{{!askOpen && dataOK}}" id="askorb" bottom="{{190}}" unread="{{askUnread}}" bind:open="openAsk" />

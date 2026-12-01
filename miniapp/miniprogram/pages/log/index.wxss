@@ -239,3 +239,18 @@
 .sl-t { font-size: 28rpx; font-weight: 600; color: #14181A; }
 .sl-s { font-size: 22rpx; color: #A9B3AF; }
 .sl-a { font-size: 24rpx; color: #12A594; }
+
+/* 渐进披露：记录页默认只留一句话输入框，精力/情绪/标签收进「＋ 补充」 */
+.more {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 18rpx 4rpx 4rpx;
+}
+.more-t { font-size: 26rpx; color: #12A594; font-weight: 600; }
+.more-s { font-size: 22rpx; color: #A9B3AF; }
+.more-x {
+  padding: 18rpx 4rpx 4rpx;
+  font-size: 24rpx;
+  color: #8A9490;
+}

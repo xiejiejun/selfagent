@@ -10,6 +10,7 @@ const cardioLib = require('../../libs/cardio');
 const ai = require('../../libs/ai');
 const sanity = require('../../libs/sanity');
 const ui = require('../../libs/ui');
+const journal = require('../../libs/journal');
 
 const REVIEW_SEEN = 'selfagent_review_seen';
 
@@ -39,7 +40,15 @@ Page({
     editorVisible: false,
     payload: null,
     decision: null,
-    decAi: ''
+    decAi: '',
+    /* 渐进披露：记录 < 7 条时首页只留一个主 CTA */
+    cold: false,
+    coldHello: '',
+    coldNeed: 7,
+    coldTitle: '今天练什么？',
+    coldSub: '',
+    coldReason: '',
+    coldCount: 0
   },
 
   onReady() {
@@ -48,7 +57,6 @@ Page({
 
   onShow() {
     this.refresh();
-    this.maybeOnboard();
   },
 
   // 手动同步入口（设置页 / 调试）
@@ -76,26 +84,8 @@ Page({
       .then(() => wx.stopPullDownRefresh());
   },
 
-  // 新手引导：第一次进来、还没有任何数据时给一次三步说明
-  maybeOnboard() {
-    let st = null;
-    try { st = wx.getStorageSync('selfagent_onboard_v1'); } catch (e) {}
-    if (st && st.done) return;
-    const train = engine.ensureTrain(store.getTrain());
-    if ((store.getLogs() || []).length || (train.records || []).length) {
-      try { wx.setStorageSync('selfagent_onboard_v1', { done: 1, parts: (st && st.parts) || [] }); } catch (e) {}
-      return;
-    }
-    wx.showModal({
-      title: 'SelfAgent · 三步开始',
-      content: '1) 记录：一句话写下今天，精力与情绪各点一下\n2) 训练：从动作库挑动作，逐组打点或进专注模式\n3) 分析：攒够几条记录后看画像、规划与推演',
-      confirmText: '去记录', cancelText: '先看看',
-      success: (r) => {
-        try { wx.setStorageSync('selfagent_onboard_v1', { done: 1, parts: (st && st.parts) || [] }); } catch (e) {}
-        if (r.confirm) wx.switchTab({ url: '/pages/log/index' });
-      }
-    });
-  },
+  // 新手引导已改成首页的冷启动布局（一个主 CTA + 两个次级入口），
+  // 不再用「三步开始」弹窗挡在第一屏。
 
   refresh() {
     const train = engine.ensureTrain(store.getTrain());
@@ -133,6 +123,17 @@ Page({
       const gap = Math.round((new Date(todayKey + 'T00:00:00') - new Date(lastLog + 'T00:00:00')) / 864e5);
       sub = gap <= 0 ? '今天已经记过了' : '上次记录在 ' + gap + ' 天前';
     }
+
+    // 冷启动：手上还没攒够 7 条（训练记录 + 随手记 + 每日复盘），首页不铺数据面板
+    const recN = ((train.records || []).length) + ((train.cardio || []).length);
+    const noteN = logs.filter(l => l && l.kind !== 'train').length;
+    let ckN = 0;
+    try { ckN = Object.keys(journal.allCheckins() || {}).length; } catch (e) { ckN = 0; }
+    const totalN = recN + noteN + ckN;
+    const cold = totalN < 7;
+    const coldHello = totalN === 0
+      ? '第一天：先记一条，或直接练一组'
+      : '已经有 ' + totalN + ' 条，接着来就好';
 
     const sigs = this.buildSignals(train, logs, todayKey, week, logsToday);
     const card = this.reviewData(train, logs);
@@ -172,6 +173,10 @@ Page({
       },
       four,
       sub,
+      cold,
+      coldHello,
+      coldCount: totalN,
+      coldNeed: Math.max(1, 7 - totalN),
       sigs,
       reviewShow,
       review: card,
@@ -199,6 +204,15 @@ Page({
       }
     }
     this.setData({ decision: dec }, () => {
+      // 冷启动卡直接复用简报的推荐，不另起一套文案
+      if (dec && dec.part) {
+        const o0 = dec.options[0] || {};
+        this.setData({
+          coldTitle: '今天练' + dec.part + '？',
+          coldSub: o0.sub || '',
+          coldReason: dec.reason || ''
+        });
+      }
       this.autoDaily(dec);
       this.maybeDailyAi(dec);
     });
@@ -576,6 +590,22 @@ Page({
     }
     this.openLibrary();
   },
+
+  /* ---------- 冷启动的三个出口：主 CTA / 记一条 / 找动作 ---------- */
+  coldCta() {
+    if (this.data.canStart) { this.gotoFocus(); return; }
+    const dec = this.data.decision;
+    if (dec && dec.part) { this.applyPartPlan(dec.part); return; }
+    this.openLibrary();
+  },
+
+  coldNote() {
+    const c = this.selectComponent('#orb');
+    if (c && c.openNote) { c.openNote(); return; }
+    wx.switchTab({ url: '/pages/log/index' });
+  },
+
+  coldLib() { this.openLibrary(); },
 
   // 今日动作的小圆点：点一下就记一组
   tapDot(e) {

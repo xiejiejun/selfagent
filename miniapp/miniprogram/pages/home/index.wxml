@@ -1,129 +1,154 @@
 <view class="page">
   <view class="head">
-    <text class="hs">{{sub || (hasToday ? '今天已练 ' + today.done + '/' + today.total + ' 组' : '今天还没开始')}}</text>
+    <text class="hs">{{cold ? coldHello : (sub || (hasToday ? '今天已练 ' + today.done + '/' + today.total + ' 组' : '今天还没开始'))}}</text>
   </view>
 
-  <!-- 训练环：今天 x/y 组，点进专注 -->
-  <view class="orb {{orb.total ? '' : 'empty'}}" bindtap="mainCta">
-    <view class="orb-l">
-      <canvas type="2d" id="orbCv" class="orb-cv"></canvas>
-      <view class="orb-in">
-        <text class="orb-q" wx:if="{{!orb.total}}">今天练什么？</text>
-        <block wx:else>
-          <text class="orb-n">{{orb.done}}/{{orb.total}}</text>
-          <text class="orb-u">组</text>
-        </block>
+  <!-- 冷启动（记录 < 7 条）：只有一个主 CTA，数据区不渲染 -->
+  <block wx:if="{{cold}}">
+    <view class="cold" bindtap="coldCta">
+      <text class="cold-k">✦ 今天</text>
+      <view class="cold-b">
+        <text class="cold-t">{{coldTitle}}</text>
+        <text class="cold-s" wx:if="{{coldSub}}">{{coldSub}}</text>
+        <text class="cold-s2" wx:if="{{coldReason}}">{{coldReason}}</text>
+      </view>
+      <view class="cold-btn">开始今天</view>
+    </view>
+
+    <view class="cold-row">
+      <view class="cold-a" bindtap="coldNote">
+        <text class="ca-t">记一条</text>
+        <text class="ca-s">一句话，30 秒</text>
+      </view>
+      <view class="cold-a" bindtap="coldLib">
+        <text class="ca-t">找动作</text>
+        <text class="ca-s">5000+ 动作库</text>
       </view>
     </view>
-    <view class="orb-r">
-      <text class="orb-k">{{orb.kick}}</text>
-      <text class="orb-t">{{orb.text}}</text>
-      <text class="orb-s" wx:if="{{orb.total}}">{{orb.pct}}% 完成 · 点这里开始</text>
-      <text class="orb-s" wx:else>从动作库挑一个 · 或让 ✦ 排今天</text>
-    </view>
-  </view>
 
-  <!-- 今日简报：三个可直接执行的选项 + 数据依据 -->
-  <view id="dailyCard">
-    <decision-card
-      wx:if="{{decision}}"
-      title="今日简报"
-      question="{{decision.question}}"
-      reason="{{decision.reason}}"
-      options="{{decision.options}}"
-      evidence="{{decision.evidence}}"
-      note="{{decAi ? '✦ ' + decAi : ''}}"
-      bind:pick="onDecisionPick"
-    />
-  </view>
+    <text class="cold-foot">再记 {{coldNeed}} 条，解锁数据面板：热力图 · 本周回顾 · 6 格数据</text>
+  </block>
 
-  <!-- 今日 6 格 -->
-  <kpi-strip items="{{kpis}}" />
-
-  <!-- 信号 -->
-  <view class="sigs" wx:if="{{sigs.length || aiInsight}}">
-    <view class="sig ai" wx:if="{{aiInsight}}">
-      <view class="sig-d ai"></view>
-      <text class="sig-t">AI：{{aiInsight}}</text>
-    </view>
-    <view class="sig" wx:for="{{sigs}}" wx:key="t" data-go="{{item.go}}" data-act="{{item.act}}" data-part="{{item.part}}" data-days="{{item.days}}" bindtap="tapSig">
-      <view class="sig-d"></view>
-      <text class="sig-t">{{item.t}}</text>
-      <text class="sig-a">›</text>
-    </view>
-  </view>
-
-  <!-- 本周回顾：默认白卡摘要条，点开才展开；分享图用深色 -->
-  <view class="rv {{rvShare ? 'share' : ''}}" wx:if="{{reviewShow && review}}">
-    <view class="rv-h">
-      <text class="rv-k">本周回顾</text>
-      <text class="rv-r">{{review.range}}</text>
-    </view>
-    <view class="rv-line" bindtap="toggleReviewBody">
-      <text class="rv-sum">{{review.say}}</text>
-      <text class="rv-a">{{rvOpen ? '收起' : '展开'}} {{rvOpen ? '⌃' : '⌄'}}</text>
-    </view>
-    <block wx:if="{{rvOpen}}">
-      <view class="rv-grid">
-        <view class="rv-c" wx:for="{{review.cells}}" wx:key="l">
-          <text class="rv-v">{{item.v}}</text>
-          <text class="rv-l">{{item.l}}</text>
+  <!-- 常态 -->
+  <block wx:else>
+    <!-- 训练环：今天 x/y 组，点进专注。推荐与选项并进这一张卡，不再另起一张「开始训练」 -->
+    <view class="orb {{orb.total ? '' : 'empty'}}" bindtap="mainCta">
+      <view class="orb-l">
+        <canvas type="2d" id="orbCv" class="orb-cv"></canvas>
+        <view class="orb-in">
+          <text class="orb-q" wx:if="{{!orb.total}}">今天练什么？</text>
+          <block wx:else>
+            <text class="orb-n">{{orb.done}}/{{orb.total}}</text>
+            <text class="orb-u">组</text>
+          </block>
         </view>
       </view>
-      <text class="rv-diff">{{review.diff}}</text>
-      <view class="rv-kw" wx:if="{{review.kw.length}}">
-        <text class="rv-k" wx:for="{{review.kw}}" wx:key="*this">{{item}}</text>
+      <view class="orb-r">
+        <text class="orb-k">{{orb.kick}}</text>
+        <text class="orb-t">{{orb.text}}</text>
+        <text class="orb-s" wx:if="{{orb.total}}">{{orb.pct}}% 完成 · 点这里开始</text>
+        <text class="orb-s" wx:else>从动作库挑一个 · 或让 ✦ 排今天</text>
       </view>
-      <view class="rv-acts">
-        <view class="rvb" bindtap="shareReview">生成分享图</view>
-        <view class="rvb ghost" bindtap="hideReview">收起</view>
-      </view>
-    </block>
-    <canvas type="2d" id="rvCv" class="rv-cv"></canvas>
-  </view>
-  <view class="rv-open" wx:elif="{{!reviewShow}}" bindtap="showReview">本周回顾 ›</view>
+    </view>
 
-  <view class="card">
-    <view class="ch">
-      <text class="ct">近 7 天容量</text>
-      <text class="cm">峰值自动归一</text>
+    <!-- 推荐理由 + 三个可执行选项，吸收原「今日简报」卡 -->
+    <view class="dec" wx:if="{{decision}}">
+      <text class="dec-r">{{decision.reason}}</text>
+      <view class="dec-opts">
+        <text class="dec-o {{item.rec ? 'rec' : ''}}" wx:for="{{decision.options}}" wx:key="key" data-k="{{item.key}}" bindtap="pickDaily">{{item.label}}</text>
+      </view>
+      <text class="dec-ai" wx:if="{{decAi}}">✦ {{decAi}}</text>
     </view>
-    <view class="bars">
-      <view class="bwrap" wx:for="{{week}}" wx:key="label">
-        <view class="bar {{item.today ? 'on' : ''}} {{item.volume ? '' : 'zero'}}" style="height: {{item.h}}rpx"></view>
-        <text class="bl">{{item.label}}</text>
+
+    <!-- 今日 6 格 -->
+    <kpi-strip items="{{kpis}}" />
+
+    <!-- 信号 -->
+    <view class="sigs" wx:if="{{sigs.length || aiInsight}}">
+      <view class="sig ai" wx:if="{{aiInsight}}">
+        <view class="sig-d ai"></view>
+        <text class="sig-t">AI：{{aiInsight}}</text>
+      </view>
+      <view class="sig" wx:for="{{sigs}}" wx:key="t" data-go="{{item.go}}" data-act="{{item.act}}" data-part="{{item.part}}" data-days="{{item.days}}" bindtap="tapSig">
+        <view class="sig-d"></view>
+        <text class="sig-t">{{item.t}}</text>
+        <text class="sig-a">›</text>
       </view>
     </view>
-  </view>
 
-  <view class="card">
-    <view class="ch">
-      <text class="ct">记录热力</text>
-      <text class="cm">近 13 周</text>
+    <!-- 本周回顾：默认白卡摘要条，点开才展开；分享图用深色 -->
+    <view class="rv {{rvShare ? 'share' : ''}}" wx:if="{{reviewShow && review}}">
+      <view class="rv-h">
+        <text class="rv-k">本周回顾</text>
+        <text class="rv-r">{{review.range}}</text>
+      </view>
+      <view class="rv-line" bindtap="toggleReviewBody">
+        <text class="rv-sum">{{review.say}}</text>
+        <text class="rv-a">{{rvOpen ? '收起' : '展开'}} {{rvOpen ? '⌃' : '⌄'}}</text>
+      </view>
+      <block wx:if="{{rvOpen}}">
+        <view class="rv-grid">
+          <view class="rv-c" wx:for="{{review.cells}}" wx:key="l">
+            <text class="rv-v">{{item.v}}</text>
+            <text class="rv-l">{{item.l}}</text>
+          </view>
+        </view>
+        <text class="rv-diff">{{review.diff}}</text>
+        <view class="rv-kw" wx:if="{{review.kw.length}}">
+          <text class="rv-k" wx:for="{{review.kw}}" wx:key="*this">{{item}}</text>
+        </view>
+        <view class="rv-acts">
+          <view class="rvb" bindtap="shareReview">生成分享图</view>
+          <view class="rvb ghost" bindtap="hideReview">收起</view>
+        </view>
+      </block>
+      <canvas type="2d" id="rvCv" class="rv-cv"></canvas>
     </view>
-    <view class="hm">
-      <view class="hm-col" wx:for="{{hmCols}}" wx:key="index">
-        <view class="hm-cell lv{{c.lv}} {{c.today ? 'today' : ''}} {{c.fut ? 'fut' : ''}}" wx:for="{{item.cells}}" wx:key="index" wx:for-item="c"></view>
+    <view class="rv-open" wx:elif="{{!reviewShow}}" bindtap="showReview">本周回顾 ›</view>
+
+    <view class="card">
+      <view class="ch">
+        <text class="ct">近 7 天容量</text>
+        <text class="cm">峰值自动归一</text>
+      </view>
+      <view class="bars">
+        <view class="bwrap" wx:for="{{week}}" wx:key="label">
+          <view class="bar {{item.today ? 'on' : ''}} {{item.volume ? '' : 'zero'}}" style="height: {{item.h}}rpx"></view>
+          <text class="bl">{{item.label}}</text>
+        </view>
       </view>
     </view>
-    <view class="hm-m">
-      <text class="hm-mt" wx:for="{{hmMonths}}" wx:key="index">{{item}}</text>
-    </view>
-    <view class="hm-lg">
-      <text class="lg-t">少</text>
-      <view class="lg-c lv0"></view><view class="lg-c lv1"></view><view class="lg-c lv2"></view><view class="lg-c lv3"></view><view class="lg-c lv4"></view>
-      <text class="lg-t">多</text>
-    </view>
-    <text class="hm-foot">{{hmHit}} 天有记录 · 最长连续 {{streak}} 天</text>
-  </view>
 
-  <view class="card">
+    <view class="card">
+      <view class="ch">
+        <text class="ct">记录热力</text>
+        <text class="cm">近 13 周</text>
+      </view>
+      <view class="hm">
+        <view class="hm-col" wx:for="{{hmCols}}" wx:key="index">
+          <view class="hm-cell lv{{c.lv}} {{c.today ? 'today' : ''}} {{c.fut ? 'fut' : ''}}" wx:for="{{item.cells}}" wx:key="index" wx:for-item="c"></view>
+        </view>
+      </view>
+      <view class="hm-m">
+        <text class="hm-mt" wx:for="{{hmMonths}}" wx:key="index">{{item}}</text>
+      </view>
+      <view class="hm-lg">
+        <text class="lg-t">少</text>
+        <view class="lg-c lv0"></view><view class="lg-c lv1"></view><view class="lg-c lv2"></view><view class="lg-c lv3"></view><view class="lg-c lv4"></view>
+        <text class="lg-t">多</text>
+      </view>
+      <text class="hm-foot">{{hmHit}} 天有记录 · 最长连续 {{streak}} 天</text>
+    </view>
+  </block>
+
+  <!-- 今日动作：一旦有动作就出现（两种模式下都展开） -->
+  <view class="card" wx:if="{{items.length}}">
     <view class="ch"><text class="ct">今日动作</text></view>
-    <view class="dot-tip" wx:if="{{dotTip && items.length}}">
+    <view class="dot-tip" wx:if="{{dotTip}}">
       <text class="dot-tip-t">点圆点记一组，从第一个空圆点开始</text>
       <text class="dot-tip-x" bindtap="closeDotTip">知道了</text>
     </view>
-    <view class="items" wx:if="{{items.length}}">
+    <view class="items">
       <view class="it" wx:for="{{items}}" wx:key="name">
         <view class="it-m">
           <text class="it-n">{{item.name}}</text>
@@ -136,10 +161,6 @@
         </view>
         <text class="it-go" wx:else bindtap="gotoFocus">›</text>
       </view>
-    </view>
-    <view class="empty" wx:else>
-      <text class="empty-t">今天还没有安排动作</text>
-      <view class="empty-cta" bindtap="openLibrary">从动作库挑一个开始</view>
     </view>
   </view>
 </view>

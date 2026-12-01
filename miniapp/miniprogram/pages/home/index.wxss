@@ -145,3 +145,65 @@
   border: 1rpx solid #E3E8E6;
 }
 .act.primary { background: #12A594; border-color: #12A594; color: #fff; font-weight: 600; }
+
+/* 冷启动：一个主 CTA + 两个次级入口 + 一句解锁提示，别的都不渲染 */
+.cold {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 26rpx 24rpx 24rpx;
+  margin-top: 6rpx;
+}
+.cold-k { font-size: 24rpx; font-weight: 600; color: #12A594; letter-spacing: .5rpx; }
+.cold-b { margin-top: 12rpx; }
+.cold-t { display: block; font-size: 40rpx; font-weight: 700; color: #14181A; line-height: 1.35; }
+.cold-s { display: block; margin-top: 8rpx; font-size: 24rpx; line-height: 1.55; color: #7C8783; }
+.cold-btn {
+  margin-top: 24rpx;
+  height: 88rpx;
+  border-radius: 16rpx;
+  background: #12A594;
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cold-row { display: flex; gap: 16rpx; margin-top: 16rpx; }
+.cold-a {
+  flex: 1;
+  background: #fff;
+  border: 1rpx solid #EBF0EE;
+  border-radius: 16rpx;
+  padding: 22rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.ca-t { font-size: 28rpx; font-weight: 600; color: #14181A; }
+.ca-s { font-size: 22rpx; color: #A9B3AF; }
+.cold-foot {
+  display: block;
+  margin: 28rpx 6rpx 0;
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: #A9B3AF;
+  text-align: center;
+}
+
+/* 环卡下面这行把「今日简报」吃掉：理由 + 三个选项，不再是一张单独的卡 */
+.dec { background: transparent; padding: 14rpx 6rpx 0; }
+.dec-r { display: block; font-size: 24rpx; color: #7C8783; line-height: 1.5; }
+.dec-opts { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 14rpx; }
+.dec-o {
+  font-size: 24rpx;
+  color: #5B6461;
+  background: #fff;
+  border: 1rpx solid #E7ECEA;
+  border-radius: 999rpx;
+  padding: 10rpx 20rpx;
+}
+.dec-o.rec { color: #12A594; border-color: #B9E3DC; background: #F1FAF8; font-weight: 600; }
+.dec-ai { display: block; margin-top: 12rpx; font-size: 22rpx; color: #12A594; line-height: 1.5; }.cold-s2 { display: block; margin-top: 4rpx; font-size: 22rpx; line-height: 1.5; color: #A9B3AF; }

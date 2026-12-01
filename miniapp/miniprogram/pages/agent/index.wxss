@@ -376,3 +376,47 @@
 .pl-opts { display: flex; gap: 10rpx; margin-top: 12rpx; }
 .pl-o { flex: 1; text-align: center; height: 64rpx; line-height: 64rpx; border-radius: 10rpx; background: #F4F7F6; font-size: 22rpx; color: #5B6461; }
 .pl-o.on { background: #EDF7F5; color: #12A594; border: 1rpx solid #12A594; line-height: 62rpx; }
+
+/* 空态：分析解锁进度（不满 3 天有记录时唯一显示的东西） */
+.lock {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 30rpx 26rpx 26rpx;
+  margin-top: 10rpx;
+  display: flex;
+  flex-direction: column;
+}
+.lk-k { font-size: 24rpx; font-weight: 600; color: #12A594; letter-spacing: .5rpx; }
+.lk-t { display: block; margin-top: 12rpx; font-size: 40rpx; font-weight: 700; color: #14181A; line-height: 1.35; }
+.lk-s { display: block; margin-top: 10rpx; font-size: 24rpx; line-height: 1.6; color: #7C8783; }
+.lk-bar {
+  height: 10rpx;
+  border-radius: 6rpx;
+  background: #EEF3F1;
+  margin-top: 24rpx;
+  overflow: hidden;
+}
+.lk-in { height: 10rpx; border-radius: 6rpx; background: #12A594; }
+.lk-list { margin-top: 24rpx; border-top: 1rpx solid #F1F4F3; }
+.lk-i {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  padding: 18rpx 2rpx;
+  border-bottom: 1rpx solid #F1F4F3;
+}
+.lk-i:last-child { border-bottom: none; }
+.lk-n { font-size: 27rpx; font-weight: 600; color: #14181A; }
+.lk-d { font-size: 22rpx; color: #A9B3AF; }
+.lk-cta {
+  margin-top: 22rpx;
+  height: 84rpx;
+  border-radius: 16rpx;
+  background: #12A594;
+  color: #fff;
+  font-size: 29rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

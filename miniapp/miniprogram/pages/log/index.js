@@ -141,6 +141,8 @@ Page({
     pickedTags: [],
     typePicked: false,
     saveOn: false,
+    moreOpen: false,
+    moreSum: '精力 / 情绪 / 标签',
     scrollDim: false,
     yesterday: false,
     infer: null,
@@ -246,15 +248,7 @@ Page({
     this.setData({ cEnd: v, stats: stats.rangeStats(store.getTrain(), store.getLogs(), 'custom', { start: this.data.cStart || stats.shiftDay(engine.dayKey(), -29), end: v }) });
   },
 
-  // 滚动时把悬浮球压淡，避免它盖住行尾金额；停下 700ms 复原
-  onPageScroll() {
-    if (!this.data.scrollDim) this.setData({ scrollDim: true });
-    if (this._dimT) clearTimeout(this._dimT);
-    this._dimT = setTimeout(() => {
-      this._dimT = null;
-      this.setData({ scrollDim: false });
-    }, 700);
-  },
+  // 滚动不再需要给悬浮球压淡（记录页的球已经撤掉，一个功能一个入口）
 
   onQuickInput(e) {
     const v = e.detail.value;
@@ -268,7 +262,16 @@ Page({
   syncSave() {
     const on = this.canSave();
     if (on !== this.data.saveOn) this.setData({ saveOn: on });
+    const bits = [];
+    if (this.data.quickEnergy) bits.push('精力 ' + this.data.quickEnergy);
+    if (this.data.quickMood) bits.push('情绪 ' + this.data.quickMood);
+    const n = (this.data.pickedTags || []).length;
+    if (n) bits.push(n + ' 个标签');
+    const sum = bits.length ? bits.join(' · ') : '精力 / 情绪 / 标签';
+    if (sum !== this.data.moreSum) this.setData({ moreSum: sum });
   },
+
+  toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
 
   // "12×4 22.5kg 深蹲" → 提示可转成训练
   parseTrain(txt) {
@@ -396,7 +399,11 @@ Page({
   },
 
   saveQuick() {
-    if (!this.canSave()) return;
+    if (!this.canSave()) {
+      // 保存按钮一直可点：空着点就给一句最短的下一步，不把按钮做成灰的
+      wx.showToast({ title: '写一句就行，或点「＋ 补充」记状态', icon: 'none' });
+      return;
+    }
     const txt = (this.data.quickText || '').trim() || this.fallbackText();
     const date = this.data.yesterday ? stats.shiftDay(engine.dayKey(), -1) : engine.dayKey();
     actions.addNote(txt, {
@@ -406,7 +413,7 @@ Page({
       tags: this.data.pickedTags.join(','),
       date
     });
-    this.setData({ quickText: '', quickEnergy: 0, quickMood: 0, pickedTags: [], typePicked: false, infer: null, parseHint: null, yesterday: false, saveOn: false });
+    this.setData({ quickText: '', quickEnergy: 0, quickMood: 0, pickedTags: [], typePicked: false, infer: null, parseHint: null, yesterday: false, saveOn: false, moreSum: '精力 / 情绪 / 标签' });
     ui.ok();
     this.refresh();
     wx.showToast({ title: '已记录', icon: 'none' });
@@ -532,9 +539,6 @@ Page({
     wx.showToast({ title: '已删除', icon: 'none' });
   },
 
-  orbFocus() { wx.navigateTo({ url: '/pages/focus/index?date=' + engine.dayKey() }); },
-
-  orbSummary() { wx.switchTab({ url: '/pages/train/index' }); },
-
-  afterOrbNote() { this.refresh(); }
 });
+
+// 记录页不再挂悬浮球：本页本身就是「记」的上下文，球只留首页

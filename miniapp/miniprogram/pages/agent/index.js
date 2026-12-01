@@ -8,6 +8,7 @@ const polish = require('../../libs/aipolish');
 const sanity = require('../../libs/sanity');
 const food = require('../../libs/food');
 const decision = require('../../libs/decision');
+const journal = require('../../libs/journal');
 
 const MOOD_WORD = ['很糟', '低落', '一般', '不错', '很好'];
 function moodLabel(v) { return MOOD_WORD[Math.max(0, Math.min(4, Math.round(v) - 1))]; }
@@ -123,7 +124,12 @@ Page({
     chat: [],
     thinking: false,
     // 平台期处置（从计划页挪过来：这里有 e1RM 曲线做依据）
-    plateau: []
+    plateau: [],
+    // 渐进披露：不满 3 天有记录 → 只显示解锁进度，不上图表
+    dataOK: false,
+    dataDays: 0,
+    lockLeft: 3,
+    lockPct: 0
   },
 
   onShow() {
@@ -348,6 +354,18 @@ Page({
     });
 
     const heat = this.buildHeat(notes);
+    // 分析解锁：口径是「有记录的天数」（训练 / 随手记 / 每日复盘都算），满 3 天才渲染图表
+    const daySet = {};
+    // days 从今天往前排，最后一条才是最老的那天
+    const since = days.length ? days[days.length - 1].date : '';
+    days.forEach(d => { if ((d.done || 0) > 0 || (d.cardioMin || 0) > 0) daySet[d.date] = 1; });
+    notes.forEach(l => { if (l && l.date && (!since || l.date >= since)) daySet[l.date] = 1; });
+    // 每日复盘也是记录：只做复盘的人同样算「有记录的一天」
+    try {
+      const cks = journal.allCheckins() || {};
+      Object.keys(cks).forEach(dk => { if (!since || dk >= since) daySet[dk] = 1; });
+    } catch (e) {}
+    const dataDays = Object.keys(daySet).length;
     this.setData({
       volume: totalVolume,
       days: trained,
@@ -381,7 +399,11 @@ Page({
       restNotes: heat.notes,
       hasData: trained > 0,
       hasNotes: notes.length > 0,
-      unlocked: trained >= 3
+      unlocked: trained >= 3,
+      dataDays,
+      dataOK: dataDays >= 3,
+      lockLeft: Math.max(0, 3 - dataDays),
+      lockPct: Math.min(100, Math.round(dataDays / 3 * 100))
     });
     this.aiInsights(insights);
     this.buildProgress(train);
@@ -427,6 +449,8 @@ Page({
   },
 
   drawProgress() {
+    // 解锁前页面上没有画布，别去查不存在的节点
+    if (!this.data.dataOK) return;
     const p = this.data.prog || {};
     if (this.data.radarOK) this.drawRadar(p.radar || []);
     if (this.data.curve) this.drawCurve(this.data.curve);
