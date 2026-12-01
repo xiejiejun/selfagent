@@ -149,6 +149,7 @@ Page({
     list: [], summary: '—', empty: true, fbDone: false, prToday: 0, prTxt: 'PR 榜',
     editorVisible: false, payload: null,
     streak: 0, weekDone: 0, kpis: [],
+    lastS: null,
     grid: false,
     dragUid: '',
     rec: { part: '', items: [] },
@@ -218,6 +219,9 @@ Page({
       const dk = engine.dayKey();
       prToday = (require('../../libs/stats').prList(store.getTrain()) || []).filter(p => p && p.date === dk).length;
     } catch (e) {}
+    // 上次那一场（空态与已练态都给一个「再来一次」出口）
+    let lastS = null;
+    try { lastS = actions.lastSession(date); } catch (e) { lastS = null; }
     this.setData({
       today: engine.dayKey(),
       dateLabel: engine.dateLabel(date),
@@ -229,6 +233,13 @@ Page({
       prToday,
       prTxt: prToday ? 'PR×' + prToday : 'PR 榜',
       streak, weekDone, favStrip,
+      lastS: lastS ? {
+        date: lastS.date,
+        label: engine.shortDate(lastS.date),
+        part: lastS.part,
+        n: lastS.n,
+        sum: lastS.summary
+      } : null,
       kpis: [
         { v: weekDone, l: '本周组数' },
         { v: streak, l: '连续天数' }
@@ -1386,6 +1397,20 @@ Page({
     const undoneCd = items.filter(it => it.type === 'cardio' && !it.done);
     const target = undoneSt[0] || undoneCd[0] || items[0];
     this.openFocusByUid(target.uid);
+  },
+
+  // 再来一次上次：把上次的动作（组次重量）复制到当前这天
+  repeatLast() {
+    const date = this.data.date || engine.dayKey();
+    const r = actions.repeatLast(date);
+    this.refresh();
+    if (!r || !r.n) { wx.showToast({ title: '这天已经有这些动作了', icon: 'none' }); return; }
+    wx.vibrateShort && wx.vibrateShort({ type: 'light' });
+    wx.showToast({ title: '已复制 ' + r.n + ' 个动作 · ' + engine.shortDate(r.date) + ' 那场', icon: 'none' });
+    setTimeout(() => {
+      const items = engine.dayItems(engine.ensureTrain(store.getTrain()), date);
+      if (items.length) this.openFocusByUid(items[0].uid);
+    }, 400);
   },
 
   afterNote() { this.refresh(); },

@@ -229,7 +229,8 @@ function summaryText(items) {
   if (cdSetsN) cd += ' · 有氧 ' + cdSetsN + ' 组';
   if (cdKm) cd += ' · ' + (Math.round(cdKm * 10) / 10) + 'km';
   const head = s.total ? (s.n + ' 动作 · ' + s.done + '/' + s.total + ' 组') : (s.n ? (s.n + ' 项有氧') : '无记录');
-  return head + cd + ' · ' + (s.volume ? s.volume.toLocaleString() + ' kg' : '—');
+  const kg = s.volume ? ' · ' + s.volume.toLocaleString() + ' kg' : '';
+  return head + cd + kg;
 }
 
 /* ---------------- 写入 ---------------- */
@@ -387,6 +388,53 @@ function topExercises(train, nDays, limit) {
   return Object.keys(map).map(k => map[k]).sort((a, b) => b.volume - a.volume).slice(0, limit || 5);
 }
 
+/* 记录热力：训练组数 + 随手记条数按天聚合，列=周，行=周一~周日 */
+function heatWeeks(train, logs, W) {
+  const cnt = {};
+  (logs || []).forEach(l => {
+    if (!l) return;
+    const k = l.date || (l.time ? dayKey(new Date(l.time)) : '');
+    if (k) cnt[k] = (cnt[k] || 0) + 1;
+  });
+  (ensureTrain(train).records || []).forEach(r => {
+    if (!r || !r.date) return;
+    const n = (r.groups && r.groups.length) || r.sets || 1;
+    cnt[r.date] = (cnt[r.date] || 0) + n;
+  });
+
+  const cols = (W || 13);
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const wkStart = new Date(t0);
+  wkStart.setDate(t0.getDate() - ((t0.getDay() + 6) % 7));
+  const first = new Date(wkStart);
+  first.setDate(wkStart.getDate() - (cols - 1) * 7);
+  const todayK = dayKey();
+  const out = [];
+  const months = [];
+  let hit = 0;
+  let lastM = -1;
+  for (let w = 0; w < cols; w++) {
+    const cells = [];
+    for (let r = 0; r < 7; r++) {
+      const d = new Date(first);
+      d.setDate(first.getDate() + w * 7 + r);
+      const k = dayKey(d);
+      const c = cnt[k] || 0;
+      if (d > t0) { cells.push({ fut: true, lv: 0 }); continue; }
+      const lv = c === 0 ? 0 : c <= 1 ? 1 : c <= 3 ? 2 : c <= 6 ? 3 : 4;
+      if (c > 0) hit++;
+      cells.push({ fut: false, lv, today: k === todayK });
+    }
+    const md = new Date(first);
+    md.setDate(first.getDate() + w * 7);
+    const m = md.getMonth() + 1;
+    months.push(m !== lastM ? m + '月' : '');
+    lastM = m;
+    out.push({ cells });
+  }
+  return { cols: out, months, hit };
+}
+
 /* ---------------- 日期展示 ---------------- */
 
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -418,6 +466,6 @@ module.exports = {
   upsertRecord, removeRecord, upsertCardio, removeCardio,
   addTomb, pruneTomb,
   buildTrainLog, syncTrainLog, dedupeLogs,
-  dayStat, lastNDays, streakDays, partStats, topExercises, partForName,
+  dayStat, lastNDays, streakDays, partStats, topExercises, heatWeeks, partForName,
   dateLabel, shortDate, fmtTime
 };

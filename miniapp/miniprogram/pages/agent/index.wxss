@@ -420,3 +420,20 @@
   align-items: center;
   justify-content: center;
 }
+/* ---- 记录热力（从首页挪过来） ---- */
+.hm { display: flex; gap: 6rpx; margin-top: 4rpx; }
+.hm-col { flex: 1; display: flex; flex-direction: column; gap: 6rpx; }
+.hm-cell { width: 100%; height: 34rpx; border-radius: 6rpx; background: #EDF1F0; }
+.hm-cell.lv1 { background: #CDEDE6; }
+.hm-cell.lv2 { background: #8FD9C8; }
+.hm-cell.lv3 { background: #4CC0AE; }
+.hm-cell.lv4 { background: #12A594; }
+.hm-cell.fut { background: transparent; }
+.hm-cell.today { outline: 2rpx solid #14181A; outline-offset: -2rpx; }
+.hm-foot { display: block; margin-top: 12rpx; font-size: 24rpx; color: #A9B3AF; }
+.hm-m { display: flex; gap: 6rpx; margin-top: 8rpx; }
+.hm-mt { flex: 1; font-size: 24rpx; color: #A9B3AF; }
+.hm-lg { display: flex; align-items: center; gap: 6rpx; margin-top: 10rpx; }
+.lg-c { width: 18rpx; height: 18rpx; border-radius: 4rpx; background: #EDF1F0; }
+.lg-c.lv1 { background: #CDEDE6; } .lg-c.lv2 { background: #8FD9C8; } .lg-c.lv3 { background: #4CC0AE; } .lg-c.lv4 { background: #12A594; }
+.lg-t { font-size: 24rpx; color: #A9B3AF; }

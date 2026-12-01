@@ -141,6 +141,16 @@
 }
 .cta-sub { display: block; margin-top: 18rpx; font-size: 23rpx; color: #12A594; }
 
+/* 再来一次上次：空态一张卡、已练态一行字 */
+.again-card {
+  margin-top: 22rpx; padding: 20rpx 22rpx; border-radius: 14rpx;
+  background: #F1FAF8; border: 1rpx solid #B9E3DC; text-align: left;
+}
+.ag-k { display: block; font-size: 24rpx; font-weight: 600; color: #12A594; }
+.ag-t { display: block; margin-top: 6rpx; font-size: 27rpx; color: #14181A; }
+.ag-s { display: block; margin-top: 4rpx; font-size: 22rpx; color: #7C8783; }
+.again-line { display: block; margin: 14rpx 6rpx 0; font-size: 24rpx; color: #12A594; }
+
 .addbar {
   position: fixed; left: 0; right: 0; bottom: 0;
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));

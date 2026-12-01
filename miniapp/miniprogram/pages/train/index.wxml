@@ -20,6 +20,9 @@
       </view>
       <text class="fb-go">{{fbDone ? '看小结 ›' : '开始 ›'}}</text>
     </view>
+
+    <!-- 已练完：当天循环的下一步是「明天再来」，把这句放到完成提示下面 -->
+    <text class="again-line" wx:if="{{fbDone && lastS}}" catchtap="repeatLast">↻ 再来一次：{{lastS.part}}日 · {{lastS.label}}</text>
   </view>
 
   <!-- ================= 今天（单流第一段） ================= -->
@@ -128,6 +131,11 @@
       <text class="es">挑一个动作就能开始，不用先排计划</text>
       <view class="cta" bindtap="openAddSheet">＋ 添加动作</view>
       <text class="cta-sub" bindtap="openLibrary" data-part="有氧">或者，先记一条有氧</text>
+      <view class="again-card" wx:if="{{lastS}}" data-uid="" catchtap="repeatLast">
+        <text class="ag-k">↻ 再来一次</text>
+        <text class="ag-t">{{lastS.part}}日 · {{lastS.label}}</text>
+        <text class="ag-s">{{lastS.sum}}</text>
+      </view>
     </view>
 
     <!-- 推荐动作：当天动作少时补位 -->

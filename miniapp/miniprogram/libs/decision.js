@@ -49,7 +49,7 @@ function streak(train) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     const dk = engine.dayKey(d);
     const s = engine.dayStat(train, dk);
-    const trained = s.volume > 0 || s.cardioMin > 0 || s.cardioSets > 0;
+    const trained = s.volume > 0 || s.done > 0 || s.cardioMin > 0 || s.cardioSets > 0;
     if (trained) { n++; continue; }
     if (isRest(dk)) continue;
     if (i > 0) break;

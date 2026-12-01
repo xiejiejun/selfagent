@@ -233,6 +233,25 @@
     <view class="prl-none" wx:if="{{!prog.prs.length}}">近 {{range}} 天还没有新 PR，按计划推一组就到</view>
   </view>
 
+  <!-- 记录热力：从首页挪过来，放进「完整数据」这一层 -->
+  <view class="card">
+    <view class="ch"><text class="ct">记录热力</text><text class="cm">近 13 周 · 训练组数与记录条数</text></view>
+    <view class="hm">
+      <view class="hm-col" wx:for="{{hmCols}}" wx:key="index">
+        <view class="hm-cell lv{{c.lv}} {{c.today ? 'today' : ''}} {{c.fut ? 'fut' : ''}}" wx:for="{{item.cells}}" wx:key="index" wx:for-item="c"></view>
+      </view>
+    </view>
+    <view class="hm-m">
+      <text class="hm-mt" wx:for="{{hmMonths}}" wx:key="index">{{item}}</text>
+    </view>
+    <view class="hm-lg">
+      <text class="lg-t">少</text>
+      <view class="lg-c lv0"></view><view class="lg-c lv1"></view><view class="lg-c lv2"></view><view class="lg-c lv3"></view><view class="lg-c lv4"></view>
+      <text class="lg-t">多</text>
+    </view>
+    <text class="hm-foot">{{hmHit}} 天有记录 · 连续 {{hmStreak}} 天</text>
+  </view>
+
   <view class="rep-link" bindtap="goReport">
     <text class="rl-t">完整报告</text>
     <text class="rl-s">画像 · 规划 · 趋势推演</text>

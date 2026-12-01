@@ -129,7 +129,12 @@ Page({
     dataOK: false,
     dataDays: 0,
     lockLeft: 3,
-    lockPct: 0
+    lockPct: 0,
+    /* 记录热力（从首页挪进来的「完整数据」） */
+    hmCols: [],
+    hmMonths: [],
+    hmHit: 0,
+    hmStreak: 0
   },
 
   onShow() {
@@ -366,6 +371,7 @@ Page({
       Object.keys(cks).forEach(dk => { if (!since || dk >= since) daySet[dk] = 1; });
     } catch (e) {}
     const dataDays = Object.keys(daySet).length;
+    const hm = engine.heatWeeks(train, logs, 13);
     this.setData({
       volume: totalVolume,
       days: trained,
@@ -403,7 +409,11 @@ Page({
       dataDays,
       dataOK: dataDays >= 3,
       lockLeft: Math.max(0, 3 - dataDays),
-      lockPct: Math.min(100, Math.round(dataDays / 3 * 100))
+      lockPct: Math.min(100, Math.round(dataDays / 3 * 100)),
+      hmCols: hm.cols,
+      hmMonths: hm.months,
+      hmHit: hm.hit,
+      hmStreak: decision.streak(train)
     });
     this.aiInsights(insights);
     this.buildProgress(train);

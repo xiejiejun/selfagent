@@ -309,8 +309,72 @@ function rebuildDay(date) {
   commit(c, date);
 }
 
+/* ---------------- 再来一次上次 ---------------- */
+// 最近一次（strictly before 指定日期）有动作的训练日；首页 CTA 与训练页空态都用它
+function lastSession(beforeDate) {
+  const c = ctx();
+  const t = c.train;
+  const before = beforeDate || engine.dayKey();
+  const ds = {};
+  (t.records || []).forEach(r => { if (r && r.date && r.date < before) ds[r.date] = 1; });
+  (t.cardio || []).forEach(x => { if (x && x.date && x.date < before && !x.skipped) ds[x.date] = 1; });
+  const dates = Object.keys(ds).sort();
+  if (!dates.length) return null;
+  const date = dates[dates.length - 1];
+  const its = engine.dayItems(t, date);
+  if (!its.length) return null;
+  const s = engine.summarize(its);
+  const parts = {};
+  its.forEach(i => { if (i.type !== 'cardio' && i.part) parts[i.part] = (parts[i.part] || 0) + 1; });
+  const top = Object.keys(parts).sort((a, b) => parts[b] - parts[a])[0] || '有氧';
+  return {
+    date, n: its.length, part: top, sets: s.total, volume: s.volume, cardioMin: s.cardioMin,
+    items: its, summary: engine.summaryText(its)
+  };
+}
+
+// 把上次那场的动作原样复制到指定日：组次/重量沿用，完成态清零；今天已有的动作跳过
+function repeatLast(date) {
+  const c = ctx();
+  const to = date || engine.dayKey();
+  const last = lastSession(to);
+  if (!last) return { n: 0, date: '', part: '' };
+  const have = {};
+  (c.train.records || []).forEach(r => { if (r && r.date === to) have['s:' + (r.exId || r.name)] = 1; });
+  (c.train.cardio || []).forEach(x => { if (x && x.date === to) have['c:' + (x.exId || (x.modal || x.name))] = 1; });
+  let n = 0;
+  last.items.forEach(it => {
+    if (it.type === 'cardio') {
+      const key = 'c:' + (it.exId || it.name);
+      if (have[key]) return;
+      const groups = (it.groups || []).map((g, i) => ({ no: i + 1, reps: g.reps || 0, weight: g.weight || 0, done: false, warmup: !!g.warmup }));
+      saveCardio({
+        date: to, exId: it.exId || '', modal: it.name, name: it.name, part: '有氧',
+        mode: it.mode || 'timer', min: it.min || 20, dur: it.min || 20, dist: it.dist || 0,
+        done: false, groups
+      });
+      have[key] = 1; n++;
+      return;
+    }
+    const key = 's:' + (it.exId || it.name);
+    if (have[key]) return;
+    const gs = (it.groups && it.groups.length ? it.groups : [{ reps: it.reps || 10, weight: it.weight || 0 }])
+      .map((g, i) => ({
+        no: i + 1, reps: g.reps || 10, weight: g.weight || 0,
+        lw: g.lw == null ? undefined : g.lw, rw: g.rw == null ? undefined : g.rw,
+        warmup: !!g.warmup, done: false, rpe: 0, sec: 0, tag: g.tag || ''
+      }));
+    saveStrength({
+      date: to, exId: it.exId, name: it.name, part: it.part, uni: !!it.uni,
+      sets: gs.length, reps: it.reps || 12, weight: it.weight || 0, groups: gs
+    });
+    have[key] = 1; n++;
+  });
+  return { n, date: last.date, part: last.part };
+}
+
 module.exports = {
   ctx, saveStrength, deleteStrength, saveCardio, deleteCardio,
   toggleGroup, toggleCardioGroup, addNote, addMeal, removeLog, rebuildDay, toggleFav, reorderDay,
-  setExName, exNameMap, customList, saveCustom, removeCustom
+  setExName, exNameMap, customList, saveCustom, removeCustom, lastSession, repeatLast
 };

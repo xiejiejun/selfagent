@@ -281,13 +281,21 @@ Page({
     if (!m) return null;
     const sets = Math.max(1, Math.min(20, +m[1]));
     const reps = Math.max(1, Math.min(100, +m[2]));
-    let rest = s.replace(m[0], ' ');
+    let rest = s.replace(m[0], ' | ');
     let weight = 0;
     // 重量可能写在动作名前面："20kg 卧推" / "卧推 20 公斤"
     const wm = rest.match(/(\d+(?:\.\d+)?)\s*(?:kg|公斤|千克)/i);
     if (wm) { weight = parseFloat(wm[1]) || 0; rest = rest.replace(wm[0], ' '); }
-    const name = rest.replace(/[，,。;；:：]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!name) return null;
+    // 动作名一般就贴着数字那段；「今天胸日」这类描述尾巴不该并进动作名
+    const segs = rest.split(/[，,。;；:：、|"\s]+/).map(t => t.trim()).filter(t => t && !/\d/.test(t));
+    if (!segs.length) return null;
+    let name = segs[0];
+    let bestScore = -1;
+    segs.forEach(t => {
+      const hit = data.search(t, '全部', '全部', 8).length;
+      const sc = hit * 10 - t.length;
+      if (sc > bestScore) { bestScore = sc; name = t; }
+    });
     const list = data.search(name, '全部', '全部', 20);
     const exact = data.matchByName(name);
     const cand = exact && exact.n === name ? exact
@@ -295,17 +303,37 @@ Page({
     return { name: cand ? cand.n : name, part: cand ? cand.p : '其他', exId: cand ? cand.id : '', sets, reps, weight };
   },
 
-  // 把这句话转成今日训练卡
+  // 把这句话转成今日训练卡：直接落训练记录（不再只留在日志里），同时把这句留成随手记
   convertTrain() {
     const p = this.data.parseHint;
     if (!p) return;
     const today = this.data.yesterday ? stats.shiftDay(engine.dayKey(), -1) : engine.dayKey();
+    const txt = String(this.data.quickText || '').trim();
+    const groups = [];
+    for (let i = 0; i < p.sets; i++) groups.push({ no: i + 1, reps: p.reps, weight: p.weight || 0, done: false, warmup: false, rpe: 0, sec: 0 });
+    actions.saveStrength({
+      date: today, exId: p.exId, name: p.name, part: p.part,
+      sets: p.sets, reps: p.reps, weight: p.weight || 0, groups
+    });
+    if (txt) {
+      const ty = (this.data.infer && this.data.infer.key) || this.data.typeKey || 'life';
+      actions.addNote(txt, {
+        score: this.data.quickEnergy || null,
+        mood: this.data.quickMood || null,
+        type: ty,
+        tags: this.data.pickedTags.join(','),
+        date: today
+      });
+    }
     this.setData({
-      editorVisible: true,
-      payload: {
-        mode: 'strength', isNew: true, name: p.name, part: p.part, exId: p.exId, date: today,
-        groups: Array.from({ length: p.sets }, () => ({ no: 1, reps: p.reps, weight: p.weight, done: false }))
-      }
+      quickText: '', quickEnergy: 0, quickMood: 0, pickedTags: [], typePicked: false,
+      infer: null, parseHint: null, yesterday: false, saveOn: false, moreSum: '精力 / 情绪 / 标签'
+    });
+    ui.ok();
+    this.refresh();
+    wx.showToast({
+      title: '已转成训练：' + p.name + ' ' + p.sets + '×' + p.reps + (p.weight ? ' ' + p.weight + 'kg' : '') + ' · 训练页可改',
+      icon: 'none', duration: 2200
     });
   },
 
