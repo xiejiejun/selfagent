@@ -100,3 +100,7 @@
 .hist-m { font-size: 23rpx; color: #5B6461; width: 96rpx; flex: none; }
 .hist-k { font-size: 23rpx; font-weight: 600; color: #14181A; flex: 1; }
 .hist-tm { font-size: 20rpx; color: #A9B3AF; }
+
+/* 按克重 / AI 估算的轻标签：灰绿小字，不抢热量数字 */
+.rok { margin-left: 8rpx; font-size: 19rpx; color: #12A594; background: #EFF8F5; padding: 2rpx 8rpx; border-radius: 8rpx; }
+.sbtn.off { opacity: .55; }

@@ -14,6 +14,15 @@ function extractJson(text) {
   try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
 }
 
+// AI 返回 JSON 数组（可能裹在代码块/说明里）
+function extractArr(text) {
+  const s = String(text || '');
+  const a = s.indexOf('[');
+  const b = s.lastIndexOf(']');
+  if (a < 0 || b <= a) return null;
+  try { const v = JSON.parse(s.slice(a, b + 1)); return Array.isArray(v) ? v : null; } catch (e) { return null; }
+}
+
 function readCache() {
   try { const v = wx.getStorageSync(CACHE_KEY); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
 }
@@ -276,9 +285,47 @@ Page({
     if (!t) return;
     const parsed = food.parseText(t);
     if (!parsed.length) { wx.showToast({ title: '没看懂，写成「米饭一碗」试试', icon: 'none' }); return; }
-    const add = parsed.map((x, i) => Object.assign({}, x, { k: 'a' + Date.now() + '_' + i, low: !!x.guess, chips: false }));
+    const add = parsed.map((x, i) => Object.assign({}, x, {
+      k: 'a' + Date.now() + '_' + i,
+      low: !!x.needAi,
+      confText: x.needAi ? '待确认' : (x.byWeight ? '按克重' : ''),
+      chips: false
+    }));
     const items = this.data.items.concat(add).slice(0, 12);
     this.setData({ items, totalKcal: food.totalOf(items), addOpen: false, addText: '', lowConf: items.some(x => x.low) });
+    this.fillByAI();
+  },
+
+  // 本地库没收录 / 只有克重没密度时：让 AI 按克重补热量，补完清掉「待确认」
+  fillByAI() {
+    const items = this.data.items || [];
+    const need = items.filter(x => x.needAi).map(x => ({ k: x.k, name: x.name, grams: x.grams || 0, portion: x.portion || '' }));
+    if (!need.length) return;
+    this.setData({ textBusy: true, busy: true, hint: 'AI 估算热量…' });
+    ai.ask({ messages: food.estimateMessages(need), max_tokens: 500, temperature: 0.1 })
+      .then(res => {
+        if (!res || !res.ok) {
+          this.setData({ textBusy: false, busy: false, hint: '', tip: 'AI 估算没成功，可先点份量估，或添上克重再试' });
+          return;
+        }
+        const rows = extractArr(res.text);
+        if (!rows || !rows.length) {
+          this.setData({ textBusy: false, busy: false, hint: '', tip: 'AI 返回的格式没看懂，可手动改份量' });
+          return;
+        }
+        const next = food.applyEstimate(items, need, rows);
+        this.setData({
+          items: next,
+          totalKcal: food.totalOf(next),
+          lowConf: next.some(x => x.low),
+          conf: this.confOf(next).text,
+          textBusy: false, busy: false, hint: '',
+          tip: 'AI 按食物密度估的热量，可点一项改份量'
+        });
+      })
+      .catch(e => {
+        this.setData({ textBusy: false, busy: false, hint: '', tip: 'AI 估算失败：' + ((e && e.errMsg) || '网络问题') });
+      });
   },
 
   onTextInput(e) { this.setData({ textInput: e.detail.value }); },
@@ -291,8 +338,8 @@ Page({
     if (!parsed.length) { wx.showToast({ title: '没看懂，写成「米饭一碗，鸡胸100g」', icon: 'none' }); return; }
     const items = parsed.map((x, i) => Object.assign({}, x, {
       k: 't' + Date.now() + '_' + i,
-      low: !!x.guess,
-      confText: x.guess ? '待确认' : '',
+      low: !!x.needAi,
+      confText: x.needAi ? '待确认' : (x.byWeight ? '按克重' : ''),
       chips: false
     }));
     this.setData({
@@ -301,8 +348,9 @@ Page({
       lowConf: items.some(x => x.low),
       conf: this.confOf(items).text,
       err: '',
-      tip: ''
+      tip: items.some(x => x.needAi) ? '' : '本地食物表算的，没联网'
     });
+    this.fillByAI();
   },
 
   save() {

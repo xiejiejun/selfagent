@@ -48,11 +48,11 @@
           <text class="tx-t">写一句话就行</text>
           <text class="tx-cam" bindtap="toCam">去拍一张 ›</text>
         </view>
-        <textarea class="txa" placeholder="米饭一碗，红烧鸡块半盘，青菜一份" value="{{textInput}}" bindinput="onTextInput" auto-height maxlength="120" show-confirm-bar="{{false}}" />
+        <textarea class="txa" placeholder="米饭一碗 / 金针菇 80g / 鸡胸肉120g" value="{{textInput}}" bindinput="onTextInput" auto-height maxlength="120" show-confirm-bar="{{false}}" />
         <view class="tx-btns">
-          <text class="sbtn" bindtap="estimateText">估算</text>
+          <text class="sbtn {{textBusy ? 'off' : ''}}" bindtap="estimateText">{{textBusy ? '估算中…' : '估算'}}</text>
         </view>
-        <text class="tx-tip">按本地常见份量表算，不联网也能记</text>
+        <text class="tx-tip">写克重更准（金针菇 80g）；本地表没有的，AI 按食物密度补算</text>
       </view>
     </block>
 
@@ -93,6 +93,7 @@
               <text class="rn">{{it.name}}</text>
               <text class="rp">{{it.portion}}</text>
               <text class="rwarn" wx:if="{{it.low}}">待确认</text>
+              <text class="rok" wx:if="{{it.confText && !it.low}}">{{it.confText}}</text>
             </view>
             <text class="rk">{{it.kcal}}</text>
             <text class="ru">kcal</text>

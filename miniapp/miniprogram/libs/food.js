@@ -52,8 +52,43 @@ const LIB = [
   ['橙子', '1 个', 60, '个'],
   ['坚果', '1 把', 180, '把'],
   ['汉堡', '1 个', 500, '个'],
-  ['薯条', '1 份', 300, '份']
+  ['薯条', '1 份', 300, '份'],
+  // 常见蔬菜/菌菇：统一 100g 基准，写「金针菇 80g」直接算得出，不靠 AI
+  ['金针菇', '100 g', 32, '100g'],
+  ['香菇', '100 g', 26, '100g'],
+  ['平菇', '100 g', 24, '100g'],
+  ['杏鲍菇', '100 g', 35, '100g'],
+  ['菠菜', '100 g', 28, '100g'],
+  ['生菜', '100 g', 15, '100g'],
+  ['黄瓜', '100 g', 16, '100g'],
+  ['番茄', '100 g', 20, '100g'],
+  ['胡萝卜', '100 g', 39, '100g'],
+  ['洋葱', '100 g', 40, '100g'],
+  ['莲藕', '100 g', 73, '100g'],
+  ['南瓜', '100 g', 23, '100g'],
+  ['豆芽', '100 g', 18, '100g'],
+  ['茄子', '100 g', 25, '100g'],
+  ['青椒', '100 g', 22, '100g'],
+  ['冬瓜', '100 g', 12, '100g'],
+  ['豆角', '100 g', 31, '100g'],
+  ['花菜', '100 g', 26, '100g'],
+  ['芹菜', '100 g', 17, '100g'],
+  ['芦笋', '100 g', 22, '100g'],
+  ['海带', '100 g', 13, '100g']
 ];
+
+// 每 100g 热量（熟重/可食部，取常见成分表近似值）：让「米饭 150g」这种也能按克算
+const DENS = {
+  '米饭': 116, '炒饭': 180, '面条': 138, '米线': 138, '粥': 46, '馒头': 223,
+  '包子': 220, '水饺': 240, '馄饨': 200, '油条': 388, '全麦面包': 246, '吐司': 290,
+  '燕麦': 71, '玉米': 106, '红薯': 86, '土豆': 77, '鸡蛋': 144, '煎蛋': 196,
+  '牛奶': 60, '豆浆': 31, '酸奶': 72, '拿铁': 45, '咖啡': 2, '可乐': 43,
+  '奶茶': 70, '啤酒': 43, '运动饮料': 25, '蛋白粉': 400,
+  '鸡胸肉': 165, '鸡腿': 181, '牛肉': 250, '虾': 100, '清蒸鱼': 105,
+  '红烧肉': 478, '红烧鸡块': 200, '番茄炒蛋': 86, '麻婆豆腐': 130,
+  '豆腐': 76, '炒青菜': 50, '青菜': 20, '白菜': 17, '西兰花': 34, '沙拉': 80,
+  '苹果': 52, '香蕉': 89, '橙子': 47, '坚果': 600, '汉堡': 250, '薯条': 312
+};
 
 const NUM = { '半': 0.5, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '0.5': 0.5, '1.5': 1.5 };
 const UNIT_RE = /(碗|盘|份|个|杯|根|片|把|瓶|勺|块|克|g|G|毫升|ml|ML|kg|斤)/;
@@ -88,9 +123,36 @@ function baseQty(base) {
   return m ? Number(m[0]) : 1;
 }
 
+// 每 100g 热量：100g 族直接由基准反推，其余查 DENS
+function per100Of(base) {
+  if (!base) return 0;
+  if (base[3] === '100g') {
+    const q = baseQty(base) || 100;
+    return Number(base[2]) * 100 / q;
+  }
+  return Number(DENS[base[0]]) || 0;
+}
+
+// 从「金针菇 80g / 半斤菠菜 / 0.5kg 鸡胸」里取克数；取不到返回 0
+function gramsOf(rest) {
+  const s = String(rest || '');
+  let m = s.match(/\d+(?:\.\d+)?\s*(?:g|G|克|公克)/);
+  if (m) return Number(m[0].match(/\d+(?:\.\d+)?/)[0]);
+  m = s.match(/(半|一|二|两|三|四|五|六|七|八|九|十|\d+(?:\.\d+)?)\s*斤/);
+  if (m) { const q = NUM[m[1]] != null ? NUM[m[1]] : (Number(m[1]) || 1); return Math.round(q * 500); }
+  m = s.match(/\d+(?:\.\d+)?\s*(?:kg|KG|千克|公斤)/);
+  if (m) return Math.round(Number(m[0].match(/\d+(?:\.\d+)?/)[0]) * 1000);
+  return 0;
+}
+
 // 文字 → 条目：支持「米饭一碗，鸡胸肉100g，两个鸡蛋」这种随手写
 function parseText(text) {
-  const segs = String(text || '').split(/[，,、;；。\n\s]+/).map(x => x.trim()).filter(Boolean);
+  // 先把「名称 空格 克数」粘回去（金针菇 80g / 米饭 一碗），否则空格会把一条食物拆成两条
+  const norm = String(text || '')
+    .replace(/(\d+(?:\.\d+)?)\s*(g|G|克|公克|斤|kg|KG|千克|公斤|ml|ML|毫升)/g, '$1$2')
+    .replace(/([^\s\d，,、;；。\n])\s+(\d)/g, '$1$2')
+    .replace(/([\u4e00-\u9fa5])\s+(半|一|二|两|三|四|五|六|七|八|九|十)/g, '$1$2');
+  const segs = norm.split(/[，,、;；。\n\s]+/).map(x => x.trim()).filter(Boolean);
   const items = [];
   segs.forEach(seg => {
     const s = seg.replace(/^(今天|昨天|早上|中午|晚上|午餐|晚餐|早餐|加餐|吃了|我吃了|大概|大约|约)+/g, '').trim();
@@ -103,10 +165,65 @@ function parseText(text) {
     const um = rest.match(UNIT_RE);
     if (um) unit = um[1];
     if (unit === '克' || unit === 'G') unit = 'g';
+    // 用户给了克重：优先按克算（100g 基准直接折算，其余查密度表），两者都没有才交给 AI
+    const grams = gramsOf(rest);
     if (!base) {
       if (/^\d+\s*(kcal|千卡|大卡)/i.test(s)) return;
-      const cleaned = s.replace(UNIT_RE, '').replace(CN_RE, '').replace(/半/g, '').trim() || s.slice(0, 12);
-      items.push({ name: cleaned.slice(0, 12), portion: '', kcal: 0, baseKcal: 0, factor: 1, guess: true, confidence: 0.3 });
+      const cleaned = s.replace(UNIT_RE, '').replace(CN_RE, '').replace(/半|斤/g, '').trim() || s.slice(0, 12);
+      items.push({
+        name: cleaned.slice(0, 12),
+        portion: grams ? (grams + ' g') : '',
+        kcal: 0, baseKcal: 0, factor: 1,
+        grams: grams || 0,
+        guess: true, needAi: true, confidence: 0.3
+      });
+      return;
+    }
+    // 「金针菇」这种没写份量的 100g 基准条目：按标准份量（100g）算，不要当成 1g
+    if (base[3] === '100g' && !grams && !/\d/.test(rest) && !/(半|一|二|两|三|四|五|六|七|八|九|十)/.test(rest)) {
+      items.push({ name: base[0], portion: base[1], kcal: base[2], baseKcal: base[2], factor: 1, confidence: 1 });
+      return;
+    }
+    // 名称后面还挂着菜名（青椒炒肉、鸡蛋灌饼）：本地表只匹配到主料，会严重低估 → 整条交给 AI
+    const leftover = s.split(base[0]).join('')
+      .replace(/[\d.]+/g, '')
+      .replace(/(半|一|二|两|三|四|五|六|七|八|九|十|斤|克|公克|kg|KG|千克|公斤|毫升|ml|ML|碗|盘|份|个|杯|根|片|把|瓶|勺|块|g|G)/g, '')
+      .replace(/\s/g, '');
+    if (leftover.length >= 2) {
+      const full = s.replace(/[\d.]+\s*(?:g|G|克|斤|kg|KG|毫升|ml|ML)/g, '').trim().slice(0, 12);
+      items.push({
+        name: full || base[0],
+        portion: grams ? (grams + ' g') : base[1],
+        kcal: 0, baseKcal: 0, factor: 1,
+        grams: grams || 0,
+        guess: true, needAi: true, confidence: 0.3
+      });
+      return;
+    }
+    const per100 = per100Of(base);
+    if (grams && per100) {
+      items.push({
+        name: base[0],
+        portion: grams + ' g',
+        kcal: round(per100 * grams / 100),
+        baseKcal: round(per100),
+        factor: grams / 100,
+        grams,
+        byWeight: true,
+        confidence: 1
+      });
+      return;
+    }
+    if (grams && !per100) {
+      // 有克重但本地没有这种食物的密度 → 交给 AI 按克重算
+      items.push({
+        name: base[0],
+        portion: grams + ' g',
+        kcal: 0, baseKcal: 0, factor: 1,
+        grams,
+        byWeight: true,
+        guess: true, needAi: true, confidence: 0.3
+      });
       return;
     }
     const std = baseQty(base);
@@ -152,6 +269,56 @@ function rescale(item, factor) {
 }
 
 function totalOf(items) { return (items || []).reduce((a, x) => a + (Number(x.kcal) || 0), 0); }
+
+/* ---------------- 本地库没收录时，让 AI 按克重/份量补热量 ---------------- */
+
+// 待 AI 估的条目：{k, name, grams, portion}
+function estimateMessages(list) {
+  const lines = (list || []).slice(0, 12).map((x, i) => {
+    const g = Number(x.grams) || 0;
+    return i + ') ' + (x.name || '') + (g ? (' ' + g + ' g') : (' ' + (x.portion || '')));
+  }).join('\n');
+  const prompt = [
+    '你在给饮食记录补热量。按中国常见食物成分表估算，只输出 JSON 数组，不要解释、不要代码块：',
+    '[{"i":0,"name":"金针菇","grams":80,"per100":32,"kcal":26,"portion":"80 g","confidence":0.85}]',
+    '规则：',
+    '1. 有克重就按克重算：kcal = per100 × 克数 / 100，四舍五入成整数；per100 写这种食物每 100g 的热量。',
+    '2. 没有克重时按常见一份估，portion 写清份量（如"1 份(约150g)"），grams 可以留 0。',
+    '3. 品种不明的菜（如"炒青菜"）按普通做法算，油多的菜适当加 30-60 kcal。',
+    '4. confidence 0-1：确定给 0.85 以上，拿不准给 0.5-0.7。',
+    '5. 条数必须与输入一致，i 就是下面的序号。',
+    '待估的食物：',
+    lines
+  ].join('\n');
+  return [{ role: 'user', content: prompt }];
+}
+
+// 把 AI 返回的行合并进 items（按 list 的 k 定位，未返回的保持原样）
+function applyEstimate(items, list, rows) {
+  const next = (items || []).map(x => Object.assign({}, x));
+  const at = {};
+  next.forEach((x, i) => { at[x.k] = i; });
+  (rows || []).forEach(r => {
+    const li = Number(r && r.i);
+    const src = (list || [])[li];
+    if (!src || at[src.k] == null) return;
+    const idx = at[src.k];
+    const kcal = Math.max(0, Math.round(Number(r.kcal) || 0));
+    if (!kcal) return; // 0 kcal 视为没估出来，保持待确认
+    const g = Number(r.grams) || Number(next[idx].grams) || 0;
+    const per100 = Math.max(1, Math.round(Number(r.per100) || (g ? kcal * 100 / g : kcal)));
+    next[idx].kcal = kcal;
+    next[idx].baseKcal = per100;
+    next[idx].factor = 1;
+    next[idx].portion = String(r.portion || next[idx].portion || '1 份').slice(0, 14);
+    next[idx].confidence = Math.min(1, Math.max(0.5, Number(r.confidence) || 0.7));
+    next[idx].low = false;
+    next[idx].ai = true;
+    next[idx].needAi = false;
+    next[idx].confText = 'AI 估算';
+  });
+  return next;
+}
 
 // 拍照识别 prompt：按常见餐具估份量，输出严格 JSON
 function visionMessages(url, habitHint) {
@@ -236,5 +403,6 @@ function trend(logs, days, train) {
 
 module.exports = {
   LIB, byName, parseText, rescale, totalOf, visionMessages,
+  estimateMessages, applyEstimate, per100Of, gramsOf,
   remember, habitHint, mealLogs, kcalOfDay, trend, round
 };
