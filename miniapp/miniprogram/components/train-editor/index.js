@@ -1,4 +1,7 @@
 const engine = require('../../libs/engine/index');
+const dataLib = require('../../libs/data/index');
+const CLIP = require('../../libs/clip-index.js');
+const cloudurl = require('../../libs/cloudurl');
 
 const TAGS = ['', 'warm', 'drop', 'super'];
 const TAG_LABEL = { '': '', warm: '热身', drop: '递减', side: '每侧', super: '超级组' };
@@ -40,7 +43,15 @@ Component({
     isNew: false,
     uni: false,
     split: false,
-    lastText: ''
+    lastText: '',
+    // 动作演示（编辑/新增时可展开看这个动作的短片与要领）
+    exId: '',
+    canDemo: false,
+    demoSub: '',
+    demoSteps: [],
+    demoOpen: false,
+    demoClip: '',
+    demoErr: false
   },
 
   observers: {
@@ -53,6 +64,14 @@ Component({
         : [{ no: 1, reps: payload.reps || 10, weight: payload.weight || 0, done: true, warmup: false, rpe: 0, sec: 0, tag: '' }];
       const split = gs.some(g => g.lw != null || g.rw != null);
       const uni = isCardio ? false : (payload.uni != null ? !!payload.uni : engine.uniOf(payload));
+      // 动作演示：库内动作才有短片/要领，自定义动作（my*）不显示入口
+      const exId = (!isCardio && payload.exId) ? String(payload.exId) : '';
+      let ex = null;
+      try { ex = exId ? dataLib.byId(exId) : null; } catch (err) { ex = null; }
+      const steps = (ex && ex.s)
+        ? String(ex.s).split('\n').map(x => x.trim()).filter(x => x).slice(0, 4)
+        : [];
+      const hasClip = !!exId && typeof CLIP.has === 'function' && CLIP.has(exId);
       this.setData({
         name: payload.name || '',
         mode: isCardio ? 'cardio' : 'strength',
@@ -63,13 +82,43 @@ Component({
         split,
         // 「上一次」提示：只在新增动作时有，编辑既有动作不带
         lastText: isCardio ? '' : (payload.lastText || ''),
-        rows: isCardio ? [] : gs.map(toRow)
+        rows: isCardio ? [] : gs.map(toRow),
+        exId,
+        canDemo: !isCardio && !!(hasClip || steps.length),
+        demoSub: [ex && ex.p, (ex && ex.e) || '自重'].filter(x => x).join(' · '),
+        demoSteps: steps,
+        demoOpen: false,
+        demoClip: '',
+        demoErr: false
       });
     }
   },
 
   methods: {
     noop() {},
+
+    // 展开/收起动作演示：首次展开时才去取 cloud:// 的临时 https 链接
+    toggleDemo() {
+      if (!this.data.canDemo) return;
+      if (this.data.demoOpen) { this.setData({ demoOpen: false }); return; }
+      this.setData({ demoOpen: true, demoErr: false });
+      const id = this.data.exId;
+      if (!id || typeof CLIP.has !== 'function' || !CLIP.has(id)) return;
+      if (this.data.demoClip) return;
+      let raw = '';
+      try { raw = CLIP.url(id) || ''; } catch (err) { raw = ''; }
+      if (!raw) return;
+      if (raw.indexOf('cloud://') !== 0) { this.setData({ demoClip: raw }); return; }
+      cloudurl.resolve([raw], (urls) => {
+        const u = (urls && urls[raw]) || '';
+        if (!u) { if (this.data.exId === id) this.setData({ demoErr: true }); return; }
+        if (this.data.demoOpen && this.data.exId === id) this.setData({ demoClip: u });
+      });
+    },
+
+    onDemoErr() {
+      this.setData({ demoClip: '', demoErr: true });
+    },
 
     close() {
       this.triggerEvent('close');

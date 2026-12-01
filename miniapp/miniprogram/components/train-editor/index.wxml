@@ -16,6 +16,29 @@
         <input class="input" value="{{name}}" bindinput="onName" placeholder="动作名称" />
       </view>
 
+      <block wx:if="{{canDemo}}">
+        <view class="demo-entry {{demoOpen ? 'open' : ''}}" catchtap="toggleDemo">
+          <view class="demo-play"><text class="demo-play-t">{{demoOpen ? '⏸' : '▶'}}</text></view>
+          <view class="demo-entry-txt">
+            <text class="demo-t">{{demoOpen ? '收起动作演示' : '看动作演示'}}</text>
+            <text class="demo-s" wx:if="{{demoSub}}">{{demoSub}}</text>
+          </view>
+          <text class="demo-arrow {{demoOpen ? 'up' : ''}}">›</text>
+        </view>
+        <view class="demo-panel" wx:if="{{demoOpen}}">
+          <video wx:if="{{demoClip}}" class="demo-media" src="{{demoClip}}" autoplay loop muted playsinline object-fit="cover" show-center-play-btn="{{false}}" binderror="onDemoErr" />
+          <view wx:else class="demo-media ph">
+            <text class="demo-ph">{{demoErr ? '演示视频加载失败，稍后再试' : '正在加载演示…'}}</text>
+          </view>
+          <view class="demo-steps" wx:if="{{demoSteps.length}}">
+            <view class="demo-step" wx:for="{{demoSteps}}" wx:key="*this">
+              <text class="demo-step-i">{{index + 1}}</text>
+              <text class="demo-step-t">{{item}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
       <block wx:if="{{mode === 'cardio'}}">
         <view class="field">
           <text class="label">时长（分钟）</text>

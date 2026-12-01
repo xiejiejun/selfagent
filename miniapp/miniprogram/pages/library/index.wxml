@@ -68,7 +68,7 @@
       </view>
       <text class="star {{item.fav ? 'on' : ''}}" data-id="{{item.id}}" catchtap="star">{{item.fav ? '★' : '☆'}}</text>
       <text class="mine" wx:if="{{item.mine}}">自定义</text>
-      <text class="trained" wx:if="{{item.trained}}">练过 {{item.histN}} 次 · {{item.histLast}}</text>
+      <text class="trained" wx:if="{{item.trained}}">练过</text>
       <view class="cover">
         <text class="n">{{item.n}}</text>
         <text class="p">{{item.p}} · {{item.e || '自重'}}</text>

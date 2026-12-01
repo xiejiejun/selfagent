@@ -45,6 +45,52 @@
 }
 .lasttip-t { font-size: 22rpx; color: #0E8577; line-height: 1.45; }
 
+/* 动作演示：一行入口 + 展开后短片与要领 */
+.demo-entry {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin: 0 0 16rpx;
+  padding: 12rpx 18rpx;
+  background: #F4F8F7;
+  border: 1rpx solid #E1EBE8;
+  border-radius: 14rpx;
+}
+.demo-entry.open { background: #EFF8F5; border-color: #CDE6DF; }
+.demo-play {
+  flex: none;
+  width: 44rpx; height: 44rpx;
+  border-radius: 50%;
+  background: #12A594;
+  display: flex; align-items: center; justify-content: center;
+}
+.demo-play-t { font-size: 20rpx; color: #fff; line-height: 1; }
+.demo-entry-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.demo-t { font-size: 25rpx; color: #14181A; line-height: 1.35; }
+.demo-s { margin-top: 2rpx; font-size: 20rpx; color: #8A9490; }
+.demo-arrow { flex: none; font-size: 28rpx; color: #8A9490; transform: rotate(0deg); }
+.demo-arrow.up { transform: rotate(90deg); }
+
+.demo-panel { margin: -6rpx 0 18rpx; padding: 0 0 4rpx; }
+.demo-media {
+  width: 100%;
+  height: 340rpx;
+  border-radius: 14rpx;
+  background: #E6EFEC;
+}
+.demo-media.ph { display: flex; align-items: center; justify-content: center; }
+.demo-ph { font-size: 22rpx; color: #8A9490; }
+.demo-steps { margin-top: 12rpx; display: flex; flex-direction: column; gap: 8rpx; }
+.demo-step { display: flex; align-items: flex-start; gap: 10rpx; }
+.demo-step-i {
+  flex: none;
+  width: 30rpx; height: 30rpx; line-height: 30rpx;
+  text-align: center; border-radius: 50%;
+  background: #EDF4F2; color: #5E6E69;
+  font-size: 19rpx;
+}
+.demo-step-t { flex: 1; font-size: 22rpx; color: #5B6461; line-height: 1.45; }
+
 .field { margin-bottom: 18rpx; }
 .field.row { display: flex; align-items: center; justify-content: space-between; }
 .label { font-size: 24rpx; color: #8A9490; display: block; margin-bottom: 8rpx; }
@@ -200,3 +246,14 @@
 .sheet.dark .sw-s { color: #8FA09B; }
 .sheet.dark .sw-k { background: #2A3835; }
 .sheet.dark .sw-k.on { background: #12A594; }
+
+/* 深色页（专注训练）里的演示样式 */
+.sheet.dark .demo-entry { background: #172220; border-color: #22302D; }
+.sheet.dark .demo-entry.open { background: #12201D; border-color: #1E3B35; }
+.sheet.dark .demo-t { color: #E8F2EE; }
+.sheet.dark .demo-s { color: #8FA09B; }
+.sheet.dark .demo-arrow { color: #7F8C88; }
+.sheet.dark .demo-media { background: #101615; }
+.sheet.dark .demo-ph { color: #8FA09B; }
+.sheet.dark .demo-step-i { background: #1E2A28; color: #9FB0AB; }
+.sheet.dark .demo-step-t { color: #9FB0AB; }
