@@ -8,6 +8,9 @@
     </view>
 
     <view class="body">
+      <view class="lasttip" wx:if="{{isNew && lastText}}">
+        <text class="lasttip-t">{{lastText}}</text>
+      </view>
       <view class="field">
         <text class="label">动作名</text>
         <input class="input" value="{{name}}" bindinput="onName" placeholder="动作名称" />

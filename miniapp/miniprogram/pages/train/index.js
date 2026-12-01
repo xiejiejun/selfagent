@@ -1265,12 +1265,24 @@ Page({
       this.setData({ exSheetId: String(ex.id), exSheetName: ex.n || '', exSheetUid: '', exSheetVisible: true });
       return;
     }
+    // 练过的动作：默认沿用上一次的组数、次数与重量（热身组标记一并带上，完成态清零）
+    const last = engine.lastPerf(engine.ensureTrain(store.getTrain()), ex.id, ex.n, this.data.date);
+    const uni = engine.isUniName(ex.n);
+    const groups = last
+      ? last.groups.map((g, i) => ({
+        no: i + 1, reps: g.reps || 0, weight: g.weight || 0, lw: g.lw, rw: g.rw,
+        done: false, warmup: !!g.warmup, rpe: 0, sec: 0, tag: g.tag || ''
+      }))
+      : [{ no: 1, reps: 10, weight: 0, done: false }];
+    const lastText = last
+      ? ('上次 ' + engine.shortDate(last.date) + ' 练过 · ' + last.sets + ' 组 · ' +
+        engine.wText(last.top.weight || last.top.lw || 0, uni) + ' × ' + (last.top.reps || 0) + ' 次，已按上次预填')
+      : '';
     this.setData({
       editorVisible: true,
       payload: {
         mode: 'strength', isNew: true, name: ex.n, part: ex.p, exId: ex.id, date: this.data.date,
-        uni: engine.isUniName(ex.n),
-        groups: [{ no: 1, reps: 10, weight: 0, done: false }]
+        uni, groups, lastText
       }
     });
   },

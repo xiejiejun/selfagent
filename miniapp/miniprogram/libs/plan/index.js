@@ -88,11 +88,20 @@ function importToDate(date) {
       return;
     }
     if (inSt) return;
-    const groups = [];
-    for (let g = 0; g < (i.sets || 3); g++) {
-      groups.push({ no: g + 1, reps: i.reps || 10, weight: i.weight || 0, done: false, warmup: false, rpe: 0, sec: 0 });
+    // 练过的动作沿用上一次的组数/次数/重量；没练过的才落计划里的 3×12
+    const hist = engine.lastPerf(train, i.exId, i.name, date);
+    let groups = [];
+    if (hist) {
+      groups = hist.groups.map((g, k) => ({
+        no: k + 1, reps: g.reps || 0, weight: g.weight || 0, lw: g.lw, rw: g.rw,
+        done: false, warmup: !!g.warmup, rpe: 0, sec: 0, tag: g.tag || ''
+      }));
+    } else {
+      for (let g = 0; g < (i.sets || 3); g++) {
+        groups.push({ no: g + 1, reps: i.reps || 10, weight: i.weight || 0, done: false, warmup: false, rpe: 0, sec: 0 });
+      }
     }
-    actions.saveStrength({ date, exId: i.exId, name: i.name, part: i.part, sets: i.sets || 3, reps: i.reps || 10, weight: i.weight || 0, groups });
+    actions.saveStrength({ date, exId: i.exId, name: i.name, part: i.part, sets: groups.length, reps: i.reps || 10, weight: i.weight || 0, groups });
     added++;
   });
   return added;

@@ -448,6 +448,20 @@ function dateLabel(dk) {
   return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()];
 }
 
+// 上一次练同一个动作的组次重量：取「早于 beforeDate」的最近一条有组数据的记录
+// exId 命中优先；库里没 exId 的老记录退回同名词条
+function lastPerf(train, exId, name, beforeDate) {
+  const all = ((train && train.records) || []).filter(r => r && r.date && r.date < beforeDate);
+  let list = exId ? all.filter(r => String(r.exId || '') === String(exId)) : [];
+  if (!list.length && name) list = all.filter(r => r.name === name);
+  if (!list.length) return null;
+  const hit = list.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  const gs = ensureGroups(hit).filter(g => (g.reps || 0) > 0 || (g.weight || 0) > 0 || g.lw != null || g.rw != null);
+  if (!gs.length) return null;
+  const top = gs.reduce((a, g) => (((g.weight || g.lw || 0) >= (a.weight || a.lw || 0)) ? g : a), gs[0]);
+  return { date: hit.date, groups: gs, sets: gs.length, top: top };
+}
+
 function shortDate(dk) {
   const d = new Date(dk + 'T00:00:00');
   return (d.getMonth() + 1) + '-' + pad2(d.getDate());
@@ -459,7 +473,7 @@ function fmtTime(iso) {
 }
 
 module.exports = {
-  pad2, dayKey, uid, ensureTrain, ensureGroups,
+  pad2, dayKey, uid, ensureTrain, ensureGroups, lastPerf,
   isUniName, uniOf, setVolume, wText,
   stDayItems, cdDayItems, dayItems, dayContent,
   groupLine, summarize, summaryText, fmtSec,

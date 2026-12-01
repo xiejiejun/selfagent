@@ -39,7 +39,8 @@ Component({
     done: true,
     isNew: false,
     uni: false,
-    split: false
+    split: false,
+    lastText: ''
   },
 
   observers: {
@@ -60,6 +61,8 @@ Component({
         done: payload.done !== false,
         uni,
         split,
+        // 「上一次」提示：只在新增动作时有，编辑既有动作不带
+        lastText: isCardio ? '' : (payload.lastText || ''),
         rows: isCardio ? [] : gs.map(toRow)
       });
     }

@@ -35,6 +35,16 @@
 
 .body { padding: 8rpx 32rpx 0; flex: 1; overflow: auto; }
 
+.lasttip {
+  display: flex;
+  align-items: center;
+  margin: 0 0 16rpx;
+  padding: 14rpx 20rpx;
+  background: #EFF8F5;
+  border-radius: 14rpx;
+}
+.lasttip-t { font-size: 22rpx; color: #0E8577; line-height: 1.45; }
+
 .field { margin-bottom: 18rpx; }
 .field.row { display: flex; align-items: center; justify-content: space-between; }
 .label { font-size: 24rpx; color: #8A9490; display: block; margin-bottom: 8rpx; }
