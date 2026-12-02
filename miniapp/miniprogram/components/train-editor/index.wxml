@@ -26,9 +26,11 @@
           <text class="demo-arrow {{demoOpen ? 'up' : ''}}">›</text>
         </view>
         <view class="demo-panel" wx:if="{{demoOpen}}">
-          <video wx:if="{{demoClip}}" class="demo-media" src="{{demoClip}}" autoplay loop muted playsinline object-fit="cover" show-center-play-btn="{{false}}" binderror="onDemoErr" />
-          <view wx:else class="demo-media ph">
-            <text class="demo-ph">{{demoErr ? '演示视频加载失败，稍后再试' : '正在加载演示…'}}</text>
+          <view class="demo-box">
+            <video wx:if="{{demoClip}}" class="demo-media" src="{{demoClip}}" autoplay loop muted playsinline object-fit="contain" show-center-play-btn="{{false}}" binderror="onDemoErr" />
+            <view wx:else class="demo-media ph">
+              <text class="demo-ph">{{demoErr ? '演示视频加载失败，稍后再试' : '正在加载演示…'}}</text>
+            </view>
           </view>
           <view class="demo-steps" wx:if="{{demoSteps.length}}">
             <view class="demo-step" wx:for="{{demoSteps}}" wx:key="*this">

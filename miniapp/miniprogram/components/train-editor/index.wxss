@@ -71,12 +71,22 @@
 .demo-arrow { flex: none; font-size: 28rpx; color: #8A9490; transform: rotate(0deg); }
 .demo-arrow.up { transform: rotate(90deg); }
 
-.demo-panel { margin: -6rpx 0 18rpx; padding: 0 0 4rpx; }
-.demo-media {
-  width: 100%;
-  height: 340rpx;
+/* 正方形演示框：600×600rpx 居中，视频 contain 完整显示，不再被压成宽扁条裁掉上下 */
+.demo-box {
+  position: relative;
+  width: 600rpx;
+  height: 600rpx;
+  margin: 0 auto;
   border-radius: 14rpx;
-  background: #E6EFEC;
+  overflow: hidden;
+  background: #101615;
+}
+.demo-media {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+  background: #101615;
 }
 .demo-media.ph { display: flex; align-items: center; justify-content: center; }
 .demo-ph { font-size: 22rpx; color: #8A9490; }
@@ -253,7 +263,7 @@
 .sheet.dark .demo-t { color: #E8F2EE; }
 .sheet.dark .demo-s { color: #8FA09B; }
 .sheet.dark .demo-arrow { color: #7F8C88; }
-.sheet.dark .demo-media { background: #101615; }
+.sheet.dark .demo-box, .sheet.dark .demo-media { background: #101615; }
 .sheet.dark .demo-ph { color: #8FA09B; }
 .sheet.dark .demo-step-i { background: #1E2A28; color: #9FB0AB; }
 .sheet.dark .demo-step-t { color: #9FB0AB; }
