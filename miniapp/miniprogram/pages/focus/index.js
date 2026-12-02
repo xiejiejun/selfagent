@@ -84,6 +84,7 @@ Page({
     restTotal: 60,
     reps: 0,
     weight: 0,
+    wRaw: '',
     curUni: false,
     wLabel: '自重',
     rpe: 0,
@@ -673,7 +674,7 @@ Page({
       stage: 'ready', curType: 'strength', curName: it.name, curPart: it.part || '',
       curCardio: !!it.isCardio,
       setNo: gi + 1, setsDone: it.groups.filter(x => x.done).length, setsTotal: it.groups.length,
-      reps: g.reps || 0, weight: g.weight || 0, curUni: !!it.uni, wLabel: engine.wText(g.weight, it.uni), mmss: '0:00',
+      reps: g.reps || 0, weight: g.weight || 0, wRaw: g.weight ? String(g.weight) : '', curUni: !!it.uni, wLabel: engine.wText(g.weight, it.uni), mmss: '0:00',
       timerPaused: false,
       rpe: g.rpe || 0, warmup: !!g.warmup,
       detailVisible: false, detail: null,
@@ -831,6 +832,7 @@ Page({
       setNo: gi + 1,
       reps: g.reps || 0,
       weight: g.weight || 0,
+      wRaw: g.weight ? String(g.weight) : '',
       curUni: !!it.uni,
       wLabel: engine.wText(g.weight, it.uni),
       hint: (fromRest ? '休息结束 · ' : '') + '第 ' + (gi + 1) + ' 组 3 秒后开始'
@@ -1078,7 +1080,7 @@ Page({
     this.saveStrength(it);
     const statAll = this.setsStat();
     this.setData({
-      weight: g.weight, reps: g.reps, rows: this.rowsOf(it),
+      weight: g.weight, wRaw: g.weight ? String(g.weight) : '', reps: g.reps, rows: this.rowsOf(it),
       restMeta: '下组 ' + engine.wText(g.weight, it.uni) + '×' + g.reps + ' · ' + statAll.done + '/' + statAll.total
     });
     wx.vibrateShort({ type: 'light' });
@@ -1149,7 +1151,7 @@ Page({
       g.weight = this.data.advW;
       if (this.data.advReps) g.reps = this.data.advReps;
       this.saveStrength(it);
-      this.setData({ weight: g.weight, wLabel: engine.wText(g.weight, it.uni), reps: g.reps, rows: this.rowsOf(it) });
+      this.setData({ weight: g.weight, wRaw: g.weight ? String(g.weight) : '', wLabel: engine.wText(g.weight, it.uni), reps: g.reps, rows: this.rowsOf(it) });
     }
     this.skipRest();
   },
@@ -1368,10 +1370,24 @@ Page({
   onWeightInput(e) {
     const it = this.items[this.idx];
     if (!it || it.type !== 'strength') return;
+    // 保留原始文本（含结尾小数点），否则 parseFloat 回写会把「20.」立刻变成「20」，小数点永远打不出来
+    let raw = String(e.detail.value || '').replace(/[^0-9.]/g, '');
+    const dot = raw.indexOf('.');
+    if (dot >= 0) raw = raw.slice(0, dot + 1) + raw.slice(dot + 1).replace(/\./g, '');
+    raw = raw.slice(0, 6);
     const g = it.groups[this._gi];
-    const v = parseFloat(e.detail.value);
+    const v = parseFloat(raw);
+    g.weight = isNaN(v) ? 0 : Math.max(0, Math.round(v * 100) / 100);
+    this.setData({ wRaw: raw, weight: g.weight, wLabel: engine.wText(g.weight, it.uni), rows: this.rowsOf(it) });
+    this.refreshEdit();
+  },
+  onWeightBlur(e) {
+    const it = this.items[this.idx];
+    if (!it || it.type !== 'strength') return;
+    const g = it.groups[this._gi];
+    const v = parseFloat(String(e.detail.value || '').replace(/[^0-9.]/g, ''));
     g.weight = isNaN(v) ? 0 : Math.max(0, Math.round(v * 10) / 10);
-    this.setData({ weight: g.weight, wLabel: engine.wText(g.weight, it.uni), rows: this.rowsOf(it) });
+    this.setData({ wRaw: g.weight ? String(g.weight) : '', weight: g.weight, wLabel: engine.wText(g.weight, it.uni), rows: this.rowsOf(it) });
     this.refreshEdit();
   },
   bumpWeight(d) {
@@ -1379,7 +1395,7 @@ Page({
     if (!it || it.type !== 'strength') return;
     const g = it.groups[this._gi];
     g.weight = Math.max(0, Math.round(((g.weight || 0) + d) * 10) / 10);
-    this.setData({ weight: g.weight, wLabel: engine.wText(g.weight, it.uni), rows: this.rowsOf(it) });
+    this.setData({ weight: g.weight, wRaw: g.weight ? String(g.weight) : '', wLabel: engine.wText(g.weight, it.uni), rows: this.rowsOf(it) });
     this.refreshEdit();
   },
 

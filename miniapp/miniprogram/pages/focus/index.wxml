@@ -116,7 +116,7 @@
       <view class="stp">
         <text class="stp-l">{{curUni ? '重量/侧' : '重量'}}</text>
         <view class="sbtn" bindtap="subWeight" bindlongpress="subWeightBig">−</view>
-        <input class="snum in" type="digit" value="{{weight}}" bindinput="onWeightInput" placeholder="0" />
+        <input class="snum in" type="digit" value="{{wRaw}}" bindinput="onWeightInput" bindblur="onWeightBlur" placeholder="0" maxlength="6" />
         <text class="sunit">kg</text>
         <view class="sbtn" bindtap="addWeight" bindlongpress="addWeightBig">＋</view>
       </view>

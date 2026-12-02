@@ -132,7 +132,7 @@
 .stp-l { flex: none; white-space: nowrap; font-size: 19rpx; color: #7F8C88; }
 .sbtn { flex: none; width: 56rpx; height: 56rpx; line-height: 52rpx; text-align: center; border-radius: 50%; background: #22302D; color: #CFF3EA; font-size: 28rpx; }
 .snum { min-width: 74rpx; text-align: center; font-size: 27rpx; font-weight: 600; }
-.snum.in { min-width: 86rpx; background: #0F1715; border-radius: 10rpx; padding: 6rpx 10rpx; color: #E8F2EE; }
+.snum.in { flex: 1; min-width: 86rpx; background: #0F1715; border-radius: 10rpx; padding: 6rpx 10rpx; color: #E8F2EE; }
 .sunit { flex: none; font-size: 20rpx; color: #7F8C88; margin-right: 4rpx; }
 
 .main { margin-top: 30rpx; }
