@@ -33,7 +33,8 @@ function loadItems(date) {
         warmup: false,
         tag: g.tag || '',
         done: !!g.done,
-        sec: g.sec || 0
+        sec: g.sec || 0,
+        gap: Number(g.gap) || 0
       }));
       if (it.mode === 'sets' && gs.length) {
         return { type: 'strength', isCardio: true, uid: it.uid, exId: it.exId, name: it.name, part: '有氧', uni: !!it.uni, groups: gs };
@@ -51,7 +52,8 @@ function loadItems(date) {
         warmup: !!g.warmup,
         tag: g.tag || (g.warmup ? 'warm' : ''),
         done: !!g.done,
-        sec: g.sec || 0
+        sec: g.sec || 0,
+        gap: Number(g.gap) || 0
       }))
     };
   });
@@ -158,14 +160,18 @@ Page({
     let st = null;
     try { st = wx.getStorageSync(FOCUS_KEY); } catch (e) {}
     if (!st || st.date !== this.date || !Array.isArray(st.items) || st.items.length !== this.items.length) return;
-    const same = this.items.every((it, i) => st.items[i] && st.items[i].uid === it.uid);
-    if (!same) return;
+    // uid 在「动作还没落过库」时是空的，落库后又被补成 t_xxx，于是同一场会被判成不同场、
+    // 直接把休息状态丢掉。这里放宽：uid 对不上就退到「名字 + 序号」比对，两者都对才算同一场
+    const sameUid = this.items.every((it, i) => st.items[i] && st.items[i].uid === it.uid);
+    const sameName = this.items.every((it, i) => st.items[i] && (st.items[i].name || '') === (it.name || ''));
+    if (!sameUid && !sameName) return;
     this.items = st.items;
     // 快照早于落库：把已完成的有氧/组从最新数据合并回来，避免恢复出「已完成却还停在 ready」的页
     const fresh = this._fresh || [];
     this.items.forEach((it, i) => {
       const f = fresh[i];
-      if (!f || !f.uid || f.uid !== it.uid) return;
+      if (!f) return;
+      if (f.uid ? f.uid !== it.uid : (f.name || '') !== (it.name || '')) return;
       if (it.type === 'cardio') {
         if (f.done) { it.done = true; if (f.min) it.min = f.min; }
         return;
@@ -193,6 +199,7 @@ Page({
         timerPaused: !!st.timerPaused,
         cardioStart: Number(st.cardioStart || 0),
         restEnd: Number(st.restEnd || 0),
+        restStart: Number(st.restStart || 0),
         restRemain: Number(st.restRemain || 0),
         restPaused: !!st.restPaused,
         restTotal: Number(st.restTotal || 0),
@@ -202,6 +209,7 @@ Page({
         restMeta: st.restMeta || '',
         restCards: Array.isArray(st.restCards) ? st.restCards : []
       };
+      this._restStart = this._resume.restStart;
     }
     wx.showToast({ title: '已恢复上次进度', icon: 'none' });
   },
@@ -248,6 +256,7 @@ Page({
         if (r.restAdvReps) this.setData({ advReps: r.restAdvReps });
         if (r.restCards.length > 1) this.startCardTimer();
         this.draw();
+        this.persistFocus();
         return;
       }
       const end = r.restEnd;
@@ -269,6 +278,7 @@ Page({
       if (r.restAdvReps) this.setData({ advReps: r.restAdvReps });
       if (r.restCards.length > 1) this.startCardTimer();
       this.draw();
+      this.persistFocus();
       this.tick();
       return;
     }
@@ -287,6 +297,7 @@ Page({
       mmss: mmss(this.elapsedMs() / 1000),
       hint: '第 ' + (gi + 1) + ' 组进行中 · 已接着上次计时'
     });
+    this.persistFocus();
     this.tick();
   },
 
@@ -305,6 +316,7 @@ Page({
         // 组间休息也要能接着走：存绝对结束时刻（暂停态存剩余毫秒）+ 界面上的建议卡
         restEnd: isRest ? (this._restEnd || 0) : 0,
         restRemain: isRest && this.data.restPaused ? (this._restRemain || 0) : 0,
+        restStart: Number(this._restStart || 0),
         restPaused: isRest ? !!this.data.restPaused : false,
         restTotal: isRest ? (this.data.restTotal || 0) : 0,
         restAdvW: isRest ? this.data.advW : null,
@@ -743,6 +755,10 @@ Page({
       d.mmss = mmss(s);
     }
     if (Object.keys(d).length) this.setData(d);
+    // 每 5 秒落一次现场：不只是「正常返回」才存，App 被系统杀掉也能接着恢复（休息倒计时尤其）
+    if (this.data.stage === 'work' || this.data.stage === 'rest') {
+      if (!this._lastPersist || now - this._lastPersist > 5000) { this._lastPersist = now; this.persistFocus(); }
+    }
     if (this.data.stage === 'work' || this.data.stage === 'rest' || this.data.stage === 'ready' || this.data.stage === 'countdown') this.draw();
   },
 
@@ -848,6 +864,15 @@ Page({
     if (!it || it.type !== 'strength') return;
     this._cdEnd = 0;
     this._workStart = Date.now();
+    // 这一组起表 = 休息结束：把「上一组结束 → 这一组开始」的真实间隔记到本组上
+    const gi0 = this._gi;
+    const g0 = it.groups[gi0];
+    if (g0 && !g0.done && this._restStart && this._workStart > this._restStart) {
+      g0.gap = Math.min(3600, Math.round((this._workStart - this._restStart) / 1000));
+      this.saveStrength(it);
+      this.persistFocus();
+    }
+    this._restStart = 0;
     this._pauseAcc = 0;
     this._pauseAt = 0;
     const gi = this._gi;
@@ -965,8 +990,10 @@ Page({
     this._gi = next;
     const restSec = settings.restFor(it.part, it.name) || 90;
     const nextG = it.groups[next] || {};
-    const doneSecs = it.groups.filter(x => x.done && x.sec > 0).map(x => x.sec);
-    const planSec = doneSecs.length ? Math.round(doneSecs.reduce((a, b) => a + b, 0) / doneSecs.length) : 0;
+    // 「上次间隔」= 真实的组间休息：先看本场已完成的组（gap），再看上一场同动作（历史 gap）
+    const doneGaps = it.groups.filter(x => x.done && Number(x.gap) > 0).map(x => Number(x.gap));
+    const curGap = doneGaps.length ? Math.round(doneGaps.reduce((a, b) => a + b, 0) / doneGaps.length) : 0;
+    const planSec = curGap || engine.lastRestGap(store.getTrain(), it.exId, it.name, this.date) || 0;
     const adv = decision.restAdvice({
       last: { weight: g.weight, reps: g.reps, rpe: g.rpe || this.data.rpe || 0, sec: g.sec || 0 },
       plan: { weight: nextG.weight || g.weight, reps: nextG.reps || g.reps },
@@ -976,6 +1003,7 @@ Page({
       ? '下一组 ' + (adv.weight > 0 ? engine.wText(adv.weight, it.uni) + ' × ' + (nextG.reps || g.reps) : '自重 × ' + adv.reps) + ' 开始'
       : '跳过休息，下一组';
     this._restEnd = Date.now() + restSec * 1000;
+    this._restStart = Date.now();   // 组间休息起点：下一组起表时算真实休息间隔
     this._restPaused = false;
     this._restRemain = 0;
     const statAll = this.setsStat();
@@ -1305,7 +1333,7 @@ Page({
     if (!it) return;
     const groups = it.groups.map((g, i) => ({
       no: g.warmup ? 'W' : (i + 1), reps: g.reps || 0, weight: g.weight || 0, lw: g.lw, rw: g.rw,
-      done: !!g.done, warmup: !!g.warmup, rpe: g.rpe || 0, sec: g.sec || 0, tag: g.tag || (g.warmup ? 'warm' : '')
+      done: !!g.done, warmup: !!g.warmup, rpe: g.rpe || 0, sec: g.sec || 0, gap: Number(g.gap) || 0, tag: g.tag || (g.warmup ? 'warm' : '')
     }));
     const g0 = groups.find(g => g.done) || groups[0] || {};
     if (it.isCardio) {

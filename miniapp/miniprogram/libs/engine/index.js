@@ -93,6 +93,17 @@ function partForName(train, name, fallback) {
   return fallback || '';
 }
 
+// 上一场同动作的真实组间休息（只看日期早于 dk 的记录；没有 gap 数据返回 0）
+function lastRestGap(train, exId, name, dk) {
+  const recs = ensureTrain(train).records.filter(r => r && r.date && (!dk || r.date < dk));
+  const hit = recs.filter(r => (exId && r.exId === exId) || (name && r.name === name))
+    .sort((a, b) => (a.date > b.date ? -1 : 1))[0];
+  if (!hit) return 0;
+  const gaps = ensureGroups(hit).filter(g => Number(g.gap) > 0).map(g => Number(g.gap));
+  if (!gaps.length) return 0;
+  return Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
+}
+
 function stDayItems(train, dk) {
   return ensureTrain(train).records.filter(r => r && r.date === dk).map(r => {
     const gs = ensureGroups(r);
@@ -110,7 +121,7 @@ function stDayItems(train, dk) {
       ord: typeof r.ord === 'number' ? r.ord : null,
       sets: gs.length, reps: pick('reps'), weight: pick('weight'), done, uni,
       volume: Math.round(vol),
-      groups: gs.map(g => ({ no: g.no, reps: g.reps, weight: g.weight, lw: g.lw, rw: g.rw, done: !!g.done, warmup: !!g.warmup, rpe: g.rpe || 0, sec: g.sec || 0, tag: g.tag || '', uid: g.uid || '' }))
+      groups: gs.map(g => ({ no: g.no, reps: g.reps, weight: g.weight, lw: g.lw, rw: g.rw, done: !!g.done, warmup: !!g.warmup, rpe: g.rpe || 0, sec: g.sec || 0, gap: Number(g.gap) || 0, tag: g.tag || '', uid: g.uid || '' }))
     };
   });
 }
@@ -139,7 +150,7 @@ function cdDayItems(train, dk) {
       doneN: mode === 'sets' ? doneN : ((c.done ? 1 : 0)),
       totalN: mode === 'sets' ? gs.length : 1,
       dist: Number(c.dist) || 0,
-      groups: gs.map(g => ({ no: g.no, reps: g.reps, weight: g.weight, lw: g.lw, rw: g.rw, done: !!g.done, warmup: !!g.warmup, rpe: g.rpe || 0, sec: g.sec || 0, tag: g.tag || '', uid: g.uid || '' })),
+      groups: gs.map(g => ({ no: g.no, reps: g.reps, weight: g.weight, lw: g.lw, rw: g.rw, done: !!g.done, warmup: !!g.warmup, rpe: g.rpe || 0, sec: g.sec || 0, gap: Number(g.gap) || 0, tag: g.tag || '', uid: g.uid || '' })),
       uid: c.uid || '',
       ord: typeof c.ord === 'number' ? c.ord : null
     };
@@ -510,7 +521,7 @@ function fmtTime(iso) {
 
 module.exports = {
   pad2, dayKey, uid, ensureTrain, ensureGroups, lastPerf, trainHistory, histOf,
-  isUniName, uniOf, setVolume, wText,
+  isUniName, uniOf, setVolume, lastRestGap, wText,
   stDayItems, cdDayItems, dayItems, dayContent,
   groupLine, summarize, summaryText, fmtSec,
   upsertRecord, removeRecord, upsertCardio, removeCardio,
