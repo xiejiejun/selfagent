@@ -77,6 +77,33 @@ function answer(q, train, logs) {
     };
   }
 
+  // 2) 上一次练某个部位：给准确日期，别用「7 天前」这种模糊话
+  const pm0 = q.match(PART_RE);
+  if (pm0 && /上次|上一次|最近一次|什么时候|哪天|多久|几天/.test(q)) {
+    const part = pm0[0];
+    const lastMap = engine.lastPartDates(train);
+    const last = lastMap[part] || '';
+    if (!last) {
+      return { title: '上次练' + part, range: '全部记录', main: '还没有练' + part + '的记录（历史里没有这个部位的动作）。', sub: '先去训练页排一个' + part + '的动作，练完就会出现在这里。', refs: [] };
+    }
+    const days = Math.round((Date.now() - new Date(last + 'T00:00:00').getTime()) / 864e5);
+    const same = ((train && train.records) || []).filter(r => r && r.date === last
+      && String(engine.partForName(train, r.name, r.part) || '').indexOf(part) >= 0);
+    const lines = same.map(r => r.name + ' ' + (((r.groups || []).filter(g => g && g.done).length) || r.sets || 0) + '组');
+    const total = same.reduce((a, r) => a + (((r.groups || []).filter(g => g && g.done).length) || r.sets || 0), 0);
+    const plan = days >= 7
+      ? '建议 48 小时内排 1 次' + part + '（3 个动作 × 3-4 组，留 1-2 次余力），别一上来冲极限。'
+      : days >= 3
+        ? '现在可以再练' + part + '：先 2 组轻重量找感觉，再做 2-3 个正式组。'
+        : '距离上次才 ' + days + ' 天，' + part + '还没恢复好，先练别的部位，间隔 48 小时以上再上。';
+    return {
+      title: '上次练' + part, range: '全部记录',
+      main: '上一次练' + part + ' 是 ' + last + '（' + days + ' 天前）' + (lines.length ? '，那天做了 ' + lines.join('、') + '，共 ' + total + ' 组。' : '。'),
+      sub: plan + ' 恢复上保证 7 小时睡眠，练后 24 小时内做 10 分钟拉伸或散步。',
+      refs: []
+    };
+  }
+
   // 2) 最久没练
   if (/最久|多久没|没练/.test(q)) {
     const parts = ['胸', '背', '腿', '肩', '臂', '腰腹', '有氧'];

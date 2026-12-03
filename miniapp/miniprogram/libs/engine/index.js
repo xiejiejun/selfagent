@@ -94,6 +94,22 @@ function partForName(train, name, fallback) {
 }
 
 // 上一场同动作的真实组间休息（只看日期早于 dk 的记录；没有 gap 数据返回 0）
+// 各部位最近一次训练的日期（按名称归位后的真实部位）；「腿」= 上腿/小腿 里较新的一天
+function lastPartDates(train, opts) {
+  const t = ensureTrain(train);
+  const out = {};
+  ((t.records || [])).forEach(r => {
+    if (!r || !r.date) return;
+    if (opts && opts.before && r.date >= opts.before) return;
+    const p = partForName(t, r.name, r.part);
+    if (!p) return;
+    if (!out[p] || r.date > out[p]) out[p] = r.date;
+  });
+  const leg = [out['上腿'], out['小腿']].filter(Boolean).sort().pop();
+  if (leg) out['腿'] = leg;
+  return out;
+}
+
 function lastRestGap(train, exId, name, dk) {
   const recs = ensureTrain(train).records.filter(r => r && r.date && (!dk || r.date < dk));
   const hit = recs.filter(r => (exId && r.exId === exId) || (name && r.name === name))
@@ -521,7 +537,7 @@ function fmtTime(iso) {
 
 module.exports = {
   pad2, dayKey, uid, ensureTrain, ensureGroups, lastPerf, trainHistory, histOf,
-  isUniName, uniOf, setVolume, lastRestGap, wText,
+  isUniName, uniOf, setVolume, lastRestGap, lastPartDates, wText,
   stDayItems, cdDayItems, dayItems, dayContent,
   groupLine, summarize, summaryText, fmtSec,
   upsertRecord, removeRecord, upsertCardio, removeCardio,

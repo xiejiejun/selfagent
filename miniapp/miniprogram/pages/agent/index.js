@@ -860,6 +860,19 @@ Page({
       .map(l => ((l.meta || {}).meal || '一餐') + ' ' + ((l.meta || {}).totalKcal || 0) + 'kcal')
       .join('，');
     const mTrend = food.trend(store.getLogs(), 7, train);
+    // 各部位最近一次训练的准确日期：问「上次练腿是哪天」必须能直接落到日期，不能靠 30 天汇总推
+    const partLast = engine.lastPartDates(train);
+    const ago = d => Math.round((Date.now() - new Date(d + 'T00:00:00').getTime()) / 864e5);
+    const partLine = ['胸', '背', '腿', '肩', '上臂', '前臂', '腰腹', '有氧']
+      .filter(p => partLast[p])
+      .map(p => p + ' ' + partLast[p].slice(5) + '（' + ago(partLast[p]) + '天前）')
+      .join('，');
+    // 最近 10 个训练日在练什么：让模型能看出节奏与间隔
+    const recent = ((engine.ensureTrain(train).records) || [])
+      .filter(r => r && r.date && r.groups && r.groups.some(g => g && g.done))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 10)
+      .map(r => r.date.slice(5) + ' ' + (engine.partForName(train, r.name, r.part) || '其他') + ' ' + r.name);
     return [
       '【个人】身高' + (profile.height || '-') + 'cm 体重' + (profile.weight || '-') + 'kg 目标' + (profile.goal || '-'),
       '【今天 ' + todayKey.slice(5) + '】' + dayLine(t0) + ' · 共 ' + (t0.done || 0) + ' 组 / ' + (t0.volume || 0) + 'kg',
@@ -868,6 +881,8 @@ Page({
       '【近' + this.data.range + '天部位分布（组数/容量）】' + setParts.map(p => p.part + ' ' + p.sets + '组/' + p.volume + 'kg').join('，'),
       '【近' + this.data.range + '天动作明细（按组数）】' + (exList.length ? exList.slice(0, 14).map(x => x.k + ' ' + x.v + '组').join('，') : '无'),
       cdList.length ? '【近' + this.data.range + '天有氧】' + cdList.slice(0, 5).join('，') : '',
+      partLine ? '【各部位最近一次训练】' + partLine : '',
+      recent.length ? '【最近 10 次训练】' + recent.join('；') : '',
       '【高频动作】' + tops.map(t => t.name + ' ' + t.sets + '组/' + t.volume + 'kg').join('，'),
       '【今天饮食】' + (mToday || '还没记') + (food.kcalOfDay(store.getLogs(), todayKey) ? '，共 ' + food.kcalOfDay(store.getLogs(), todayKey) + 'kcal' : ''),
       mTrend.dayCount ? '【近 7 天饮食·估算】记录' + mTrend.dayCount + '天，日均' + mTrend.avg + 'kcal' + (mTrend.trainAvg ? '，训练日' + mTrend.trainAvg + 'kcal' : '') + (mTrend.restAvg ? '，休息日' + mTrend.restAvg + 'kcal' : '') : ''
@@ -894,17 +909,17 @@ Page({
     this.setData({ asking: true, q: '', local, chat });
     ai.ask({
       messages: [
-        { role: 'system', content: '你是健身教练兼数据分析助手。依据用户记录回答，中文，简洁，给可执行建议，不超过 200 字。追问时承接上文，不要重复已经说过的结论。注意：自重动作（如卷腹、平板支撑、引体）容量记 0，判断某个部位练没练要看组数和【动作明细】，容量 0 不等于没练。时间范围必须按用户问的来：问「今天」只用【今天】那一行，问「昨天/某天」只用【每日明细】里对应那天，问「最近一周」才用近 7 天，【近 30 天汇总】只用于趋势；回答开头写清用的是哪天的数据，不要拿汇总当某一天。饮食热量是按餐具份量估的（误差 ±20-40%），提到饮食只讲趋势和大致量，不要精确到个位、不要照抄单餐明细当结论。' },
+        { role: 'system', content: '你是健身教练兼数据分析助手。依据用户记录回答，中文，简洁，给可执行建议，不超过 280 字。追问时承接上文，不要重复已经说过的结论。注意：自重动作（如卷腹、平板支撑、引体）容量记 0，判断某个部位练没练要看组数和【动作明细】，容量 0 不等于没练。时间范围必须按用户问的来：问「今天」只用【今天】那一行，问「昨天/某天」只用【每日明细】里对应那天，问「最近一周」才用近 7 天，【近 30 天汇总】只用于趋势；回答开头写清用的是哪天的数据，不要拿汇总当某一天。问「上次/最近一次练某部位」时，必须从【各部位最近一次训练】里取准确日期，写出「几月几日（几天前）」，再补那天练了什么、多少组；禁止用「7 天前」「30 天趋势里偏少」这类模糊说法代替具体日期。这类问题要按三段回答：①上次：日期 + 那天动作/组数；②接下来：明确到哪天练哪个动作、几组×几次（3-7 天内排 1-2 次该部位）；③恢复：间隔多久再练、睡眠/强度/是否降载。饮食热量是按餐具份量估的（误差 ±20-40%），提到饮食只讲趋势和大致量，不要精确到个位、不要照抄单餐明细当结论。' },
         ...history,
         { role: 'user', content: this.contextText() + '\n\n问题：' + q }
       ],
-      max_tokens: 400,
+      max_tokens: 700,
       temperature: 0.4
     }).then(res => {
       const raw = res.ok ? cleanMd(res.text || '') : '';
       // 质量门：不合格就用本地规则结论，别把半句乱码丢给用户
       const t = res.ok
-        ? sanity.check(raw, local || '这次 AI 没把话说清，先看上面的数据。', { max: 400, minCjk: 0.3 })
+        ? sanity.check(raw, local || '这次 AI 没把话说清，先看上面的数据。', { max: 600, minCjk: 0.3 })
         : ('调用失败：' + (res.error || '未知'));
       this.setData({ asking: false, chat: chat.concat([{ r: 'a', t }]), askUnread: !this.data.askOpen });
     }).catch(err => {
