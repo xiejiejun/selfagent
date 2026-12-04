@@ -1,4 +1,6 @@
-<view wx:if="{{visible}}" class="mask" catchtap="close" catchtouchmove="noop">
+<view wx:if="{{visible}}" class="mask" catchtap="close">
+  <!-- 触摸拦截只压在背板这一层：挂在 mask 上会把 .body 的触摸滚动一起吃掉（组数一多就滚不动） -->
+  <view class="mask-bg" catchtouchmove="noop"></view>
   <view class="sheet {{theme === 'dark' ? 'dark' : ''}}" catchtap="noop">
     <view class="grab"></view>
 

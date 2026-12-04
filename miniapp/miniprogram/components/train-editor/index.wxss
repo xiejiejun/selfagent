@@ -1,3 +1,4 @@
+.mask-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .mask {
   position: fixed;
   left: 0; top: 0; right: 0; bottom: 0;
@@ -33,7 +34,11 @@
 .title { font-size: 32rpx; font-weight: 600; color: #14181A; }
 .x { font-size: 34rpx; color: #8A9490; padding: 4rpx 10rpx; }
 
-.body { padding: 8rpx 32rpx 0; flex: 1; overflow: auto; }
+/* 内容区必须能被 flex 压缩：漏了 min-height:0 时 body 会按内容撑开、被 sheet 的 86vh 截断，组数一多就滚不动 */
+.body {
+  padding: 8rpx 32rpx 24rpx; flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
 
 .lasttip {
   display: flex;
@@ -208,6 +213,7 @@
 }
 
 .actions {
+  flex: 0 0 auto; /* 页脚不参与压缩，滚动只发生在 .body */
   display: flex;
   gap: 12rpx;
   padding: 14rpx 32rpx 10rpx;

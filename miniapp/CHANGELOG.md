@@ -2,6 +2,16 @@
 
 版本号与体验版上传号对应；日期为北京时间。
 
+## 1.0.89 · 2026-12-04
+
+**编辑动作弹层：组数多了滚不动（第 7 组以后改不到）**
+
+- 根因：`.body{flex:1; overflow:auto}` 少了 `min-height:0`。flex 子项的 `min-height` 默认是 `auto`，会按内容高度撑开、不肯压缩，于是 `sheet` 的 `max-height:86vh` 直接把超出的行截掉，`overflow-y:auto` 永远不触发 —— 6 组刚好到顶，第 7 组连同「＋ 加一组」一起掉到可视区外，页面又不归 `.body` 滚，所以根本滑不下去。
+- 改成 `flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain`，`padding-bottom` 补到 24rpx 让最后一行不贴着页脚；`.actions` 加 `flex:0 0 auto`，页脚固定、只有内容区滚。
+- 顺带把 `catchtouchmove` 从 `.mask` 挪到新增的背板层 `.mask-bg`：挂在 mask 上会把冒泡到它的触摸事件吃掉，iOS 上内层 `overflow:auto` 的滚动跟着一起失效。现在背板照旧挡住背景滚动，内容区正常滚。
+
+验证：静态核对样式与层级（`.mask-bg` 绝对定位铺满、在 `.sheet` 之下；`.body` 具备可压缩的三要素；`.actions` 不收缩）。真机滚动需在体验版确认。
+
 ## 1.0.88 · 2026-12-04
 
 **动作库缩略图加载失败可以手点刷新**
