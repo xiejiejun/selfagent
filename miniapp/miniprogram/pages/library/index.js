@@ -191,7 +191,9 @@ Page({
       why: e.why || '',
       trained: !!h,
       histN: h ? h.n : 0,
-      histLast: h ? engine.shortDate(h.last) : ''
+      histLast: h ? engine.shortDate(h.last) : '',
+      // 只有「本来该有图」的才给刷新按钮：库里查到了图（fids 有映射）或自定义动作自带上载图
+      canRetry: !!(raw && String(raw).indexOf('cloud://') === 0) || !!((this.fids || {})[e.id]) || String(e.id || '').indexOf('my') === 0
     };
   },
 
@@ -288,6 +290,52 @@ Page({
         })
         .catch(() => { this.media[id] = ''; this.repaint(); });
     });
+  },
+
+  // 头部「重新加载图片」：网络刚恢复 / 临时链接过期时，一次把当前列表里没图的全部重取
+  reloadAllImages() {
+    if (!this.data.cloudReady || !wx.cloud) {
+      wx.showToast({ title: '云端未连接，连上网再试', icon: 'none' });
+      return;
+    }
+    const ids = (this.data.list || []).filter(c => !c.fileID).map(c => c.id);
+    if (!ids.length) { wx.showToast({ title: '这一批图都在', icon: 'none' }); return; }
+    this.imgRetry = {};
+    this.thumbTry = {};
+    ids.forEach(id => { this.media[id] = ''; });
+    wx.showToast({ title: '重新加载 ' + ids.length + ' 张图…', icon: 'none', duration: 1500 });
+    this.repaint();
+    this.fillImages(ids);
+  },
+
+  // 占位图上的「刷新」：重新走一遍取图链路（映射 → 临时链接 → 补图 → CDN 兜底）
+  retryImg(e) {
+    const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || '';
+    if (!id) return;
+    if (!this.imgRetry) this.imgRetry = {};
+    const n = (this.imgRetry[id] || 0) + 1;
+    this.imgRetry[id] = n;
+    if (!this.thumbTry) this.thumbTry = {};
+    this.thumbTry[id] = 0;
+    if (!this.data.cloudReady || !wx.cloud) {
+      wx.showToast({ title: '云端未连接，连上网再刷新', icon: 'none' });
+      return;
+    }
+    wx.showToast({ title: n > 1 ? '再取一次图…' : '重新加载图片…', icon: 'none', duration: 1200 });
+    const fid = (this.fids || {})[id];
+    if (fid) {
+      cloudurl.bust([fid]);
+      cloudurl.resolve([fid], (urls) => {
+        if (urls[fid]) { this.media[id] = urls[fid]; this.repaint(); }
+      });
+    }
+    this.media[id] = '';
+    this.fillImages([id]);
+    // 连点两次仍空：直接试公共 CDN（库动作 id 是 4 位数字）
+    if (n >= 2 && /^[0-9]{4}$/.test(id)) {
+      this.media[id] = 'https://cdn.jsdelivr.net/gh/xiejiejun/selfagent@main/media/thumb/' + id + '.webp';
+      this.repaint();
+    }
   },
 
   // 图卡补全：对「全部动作」做断点续传（游标存本机），每次 6 张，页面在前台时持续跑
@@ -610,6 +658,7 @@ Page({
         fileID: isCloud ? '' : poster,
         clipID: isCloudClip ? '' : cid,
         fav: favs.indexOf(ex.id) >= 0,
+        canRetry: !!ex.img || !!ex.fileID || String(ex.id || '').indexOf('my') === 0 || !!((this.fids || {})[ex.id]),
         histLine: h ? ('练过 ' + h.n + ' 次 · 最近 ' + engine.shortDate(h.last)) : ''
       },
       nameDraft: names[ex.id] || ex.n,

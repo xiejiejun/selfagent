@@ -128,6 +128,16 @@
 .d-btn.primary { background: #12A594; color: #fff; font-weight: 600; flex: 1.35; }
 .d-btn.favbtn { flex: 1.35; }
 
+.meta .reload { margin-left: 10rpx; color: #12A594; font-size: 20rpx; }
 .meta .mylib { margin-left: auto; color: #12A594; font-size: 20rpx; background: #EAF6F3; padding: 6rpx 16rpx; border-radius: 20rpx; }
 .ex-card .mine { position: absolute; left: 10rpx; top: 10rpx; z-index: 3; font-size: 18rpx; color: #fff; background: rgba(18,165,148,.9); padding: 3rpx 10rpx; border-radius: 12rpx; }
 .meta .prog { margin-left: 12rpx; font-size: 19rpx; color: #7E8A86; }
+
+/* 占位图上的刷新按钮：图片没取到时可手点重试（列表内是缩略图底部的一行，详情里浮在大图上） */
+.phr {
+  margin-top: 14rpx; padding: 8rpx 22rpx; border-radius: 999rpx;
+  background: rgba(18, 165, 148, .92); color: #fff; font-size: 20rpx; line-height: 1.2;
+}
+
+/* 详情大图上的刷新：绝对定位在底部，别被居中挤走 */
+.dphr { position: absolute; left: 50%; bottom: 26rpx; transform: translateX(-50%); margin-top: 0; font-size: 22rpx; padding: 10rpx 26rpx; }

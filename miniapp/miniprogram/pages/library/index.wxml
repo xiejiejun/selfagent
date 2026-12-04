@@ -48,6 +48,7 @@
     <text>共 {{total}} 个动作 · 当前 {{shown}}{{trainedN ? ' · 已练 ' + trainedN : ''}}</text>
     <text wx:if="{{noImg > 0}}" class="warn">{{noImg}} 个无图</text>
     <text wx:if="{{imgTotal > 0}}" class="prog">图 {{imgDone}}/{{imgTotal}}</text>
+    <text wx:if="{{noImg > 0 && cloudReady}}" class="reload" bindtap="reloadAllImages">↻ 重载图</text>
     <text class="mylib" bindtap="toMylib">＋ 我的动作</text>
   </view>
   <text class="libtip" wx:if="{{libTip && !busy}}">{{libTip}}</text>
@@ -65,6 +66,7 @@
       <view wx:else class="thumb ph">
         <view class="phb"><text class="phn">{{item.n[0]}}</text></view>
         <text class="phs">{{item.p}}</text>
+        <view wx:if="{{item.canRetry}}" class="phr" data-id="{{item.id}}" catchtap="retryImg">↻ 刷新</view>
       </view>
       <text class="star {{item.fav ? 'on' : ''}}" data-id="{{item.id}}" catchtap="star">{{item.fav ? '★' : '☆'}}</text>
       <text class="mine" wx:if="{{item.mine}}">自定义</text>
@@ -95,7 +97,10 @@
         <view class="d-media">
           <video wx:if="{{detail.clipID}}" id="dvideo" class="d-media-in" src="{{detail.clipID}}" poster="{{detail.fileID}}" muted loop autoplay playsinline object-fit="cover" show-center-play-btn="{{false}}" binderror="onClipErr" bindloadedmetadata="onClipReady" />
           <image wx:if="{{detail.fileID && !clipReady}}" class="d-media-in poster" src="{{detail.fileID}}" mode="aspectFill" data-id="{{detail.id}}" binderror="thumbErr" />
-          <view wx:if="{{!detail.fileID && !detail.clipID}}" class="d-media-in ph"><text class="phn">{{detail.n[0]}}</text></view>
+          <view wx:if="{{!detail.fileID && !detail.clipID}}" class="d-media-in ph" data-id="{{detail.id}}" catchtap="retryImg">
+            <text class="phn">{{detail.n[0]}}</text>
+            <view wx:if="{{detail.canRetry}}" class="phr dphr">↻ 刷新图片</view>
+          </view>
         </view>
         <view class="d-tags">
           <text class="tag">{{detail.p}}</text>
