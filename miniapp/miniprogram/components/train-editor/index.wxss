@@ -1,4 +1,6 @@
-.mask-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+/* 背板只盖背景、必须压在 sheet 之下；不写 z-index 时「绝对定位元素」会画在后出现的普通流兄弟之上，
+   把整张 sheet 盖住 → 点输入框/「加一组」/「保存」全被背板吃掉，看起来就是改了没生效 */
+.mask-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 1; }
 .mask {
   position: fixed;
   left: 0; top: 0; right: 0; bottom: 0;
@@ -9,6 +11,7 @@
 }
 
 .sheet {
+  position: relative; z-index: 2;
   width: 100%;
   background: #fff;
   border-radius: 22rpx 22rpx 0 0;
