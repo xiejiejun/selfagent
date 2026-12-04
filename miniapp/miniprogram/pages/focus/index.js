@@ -489,17 +489,18 @@ Page({
         warmup: !!g.warmup, tag: g.tag || (g.warmup ? 'warm' : ''), done: !!g.done,
         rpe: g.rpe || 0, sec: g.sec || 0
       }));
-      if (it.uid) {
-        if (it.isCardio) {
-          actions.saveCardio({
-            uid: it.uid, date: this.date, exId: it.exId || '', name: it.name, modal: it.name,
-            part: '有氧', mode: 'sets', min: it.min || 0, groups: rec.groups,
-            done: (rec.groups || []).length > 0 && (rec.groups || []).every(g => g.done)
-          });
-        } else {
-          actions.saveStrength(Object.assign({}, rec, { uid: it.uid, date: this.date, groups: rec.groups, uni: !!rec.uni }));
-        }
+      // 不再用 if (it.uid) 守卫：计划/加练/老快照里可能没 uid，守卫会把编辑静默丢弃（改了保存像没生效）
+      let saved = null;
+      if (it.isCardio) {
+        saved = actions.saveCardio({
+          uid: it.uid || '', date: this.date, exId: it.exId || '', name: it.name, modal: it.name,
+          part: '有氧', mode: 'sets', min: it.min || 0, groups: rec.groups,
+          done: (rec.groups || []).length > 0 && (rec.groups || []).every(g => g.done)
+        });
+      } else {
+        saved = actions.saveStrength(Object.assign({}, rec, { uid: it.uid || '', date: this.date, groups: rec.groups, uni: !!rec.uni }));
       }
+      if (saved && saved.uid) it.uid = saved.uid;
     }
     this.onEditorClose();
     this.refreshQueue();

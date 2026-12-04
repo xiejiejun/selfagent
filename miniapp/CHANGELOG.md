@@ -9,6 +9,7 @@
 - 1.0.89 为了修滚动，把 `catchtouchmove` 从 `.mask` 挪到了新增的背板层 `.mask-bg`。背板是 `position:absolute`，而 `.sheet` 是普通流元素 —— 按 CSS 绘制顺序，绝对定位元素画在普通流兄弟之上，背板把整张 sheet 盖住了。
 - 后果：sheet 里的输入框、`＋ 加一组`、`保存` 的点击全部落在背板上，`catchtap` 冒泡到 `.mask` 触发 close，于是一条都不落库 —— 表现就是「加了组、按了保存，列表还是原来那几组」「重量改不动」。1.0.89/1.0.90 都有这个问题。
 - 修法：`.mask-bg` 显式 `z-index: 1`，`.sheet` 加 `position: relative; z-index: 2`，背板只盖背景、不再盖住弹层。滚动相关改动（`min-height:0`、`-webkit-overflow-scrolling`、页脚不压缩）保持不变。
+- 同时去掉 `pages/focus` 里 `if (it.uid)` 的保存守卫：计划导入、加练、旧快照恢复出来的条目可能没有 uid，原来的守卫会让「改组数/重量」静默不落库。现在一律写库并由 `saveStrength` 补 uid，回填到条目上。
 
 验证：样式层级核对（背板 z1 / sheet z2）；组件层桩测 `addSet()` 4→5 行、`save()` 事件带 5 组；页面层桩测 `onEditorConfirm` 后 `items.groups` 5 组、`queue sn` 变 `3/5 组`、存储落 5 组。真机点击需在体验版确认。
 
