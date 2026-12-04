@@ -333,6 +333,50 @@
   </view>
 </view>
 
+<!-- 训练小结：整场统计 + 每个动作的组数/重量/时长 -->
+<view class="smask" wx:if="{{sumOpen}}" bindtap="closeSummary">
+  <view class="ssheet" catchtap="noop">
+    <view class="sgrab"></view>
+    <view class="shead">
+      <text class="stitle">训练小结</text>
+      <text class="ssub">{{sumDate}} · {{sum.ex}} 个动作</text>
+    </view>
+    <view class="sg3">
+      <view class="sgc">
+        <text class="sgv">{{sum.time}}</text>
+        <text class="sgk">总耗时</text>
+        <text class="sgn">{{sum.timeNote}}</text>
+      </view>
+      <view class="sgc">
+        <text class="sgv">{{sum.sets}}</text>
+        <text class="sgk">组数</text>
+        <text class="sgn">{{sum.setsNote}}</text>
+      </view>
+      <view class="sgc">
+        <text class="sgv">{{sum.kg}}</text>
+        <text class="sgk">容量 kg</text>
+        <text class="sgn">各组重量×次数</text>
+      </view>
+    </view>
+    <view class="srows">
+      <view class="sr" wx:for="{{sumRows}}" wx:key="uid">
+        <view class="sr-l">
+          <text class="sr-n">{{item.name}}<text class="sr-cd" wx:if="{{item.cd}}">有氧</text></text>
+          <text class="sr-d">{{item.line}}</text>
+        </view>
+        <view class="sr-r">
+          <text class="sr-s">{{item.sets}}</text>
+          <text class="sr-t" wx:if="{{item.sec}}">{{item.sec}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="sact">
+      <text class="sbtn ghost" catchtap="closeSummary">继续练</text>
+      <text class="sbtn primary" catchtap="endSession">收工</text>
+    </view>
+  </view>
+</view>
+
 <train-editor id="editor"
   visible="{{editorVisible}}"
   payload="{{payload}}"

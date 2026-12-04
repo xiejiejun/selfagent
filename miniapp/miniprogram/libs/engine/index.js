@@ -227,6 +227,51 @@ function groupLine(groups, uni) {
   return line + tail;
 }
 
+// 重量概览：把重量+次数相同的连续组压成「100kg×12 ×2」，不带每组秒数（时长单独成列）
+function groupBrief(groups, uni) {
+  let a = (groups || []).filter(g => !g.warmup);
+  if (a.some(g => g.done)) a = a.filter(g => g.done);
+  if (!a.length) return '';
+  const key = g => [g.lw || 0, g.rw || 0, g.weight || 0, g.reps || 0].join('|');
+  const lr = g => g.lw != null || g.rw != null;
+  const head = g => lr(g) ? 'L' + (Number(g.lw) || 0) + ' R' + (Number(g.rw) || 0) + 'kg' : wText(g.weight, uni);
+  const runs = [];
+  a.forEach(g => {
+    const k = key(g);
+    const last = runs[runs.length - 1];
+    if (last && last.k === k) last.n += 1;
+    else runs.push({ k, n: 1, g });
+  });
+  const parts = runs.map(r => head(r.g) + '×' + (r.g.reps || 0) + (r.n > 1 ? ' ×' + r.n : ''));
+  return parts.length > 3 ? parts.slice(0, 3).join(' · ') + ' · +' + (parts.length - 3) : parts.join(' · ');
+}
+
+// 小结用的整场统计：净运动时间 = 每组 sec 之和，总耗时 = 净时间 + 组间休息 gap
+function sessionStats(items) {
+  const all = items || [];
+  let done = 0, total = 0, vol = 0, workSec = 0, restSec = 0, cardioMin = 0;
+  all.forEach(it => {
+    const gs = it.groups || [];
+    const setsN = it.type === 'cardio' && it.mode !== 'sets' ? 0 : (gs.length || it.sets || 0);
+    if (setsN) {
+      total += setsN;
+      done += gs.length ? gs.filter(g => g.done).length : (it.done ? 1 : 0);
+      vol += it.volume || 0;
+      gs.forEach(g => {
+        if (gs.length && !g.done) return;   // 没完成的组不计时长
+        workSec += Number(g.sec) || 0;
+        restSec += Number(g.gap) || 0;
+      });
+    } else {
+      cardioMin += it.min || 0;
+    }
+  });
+  return {
+    n: all.length, done, total, volume: Math.round(vol),
+    workSec, restSec, totalSec: workSec + restSec, cardioMin
+  };
+}
+
 function summarize(items) {
   const all = items || [];
   const cardio = all.filter(i => i.type === 'cardio');
@@ -539,7 +584,7 @@ module.exports = {
   pad2, dayKey, uid, ensureTrain, ensureGroups, lastPerf, trainHistory, histOf,
   isUniName, uniOf, setVolume, lastRestGap, lastPartDates, wText,
   stDayItems, cdDayItems, dayItems, dayContent,
-  groupLine, summarize, summaryText, fmtSec,
+  groupLine, groupBrief, summarize, summaryText, sessionStats, fmtSec,
   upsertRecord, removeRecord, upsertCardio, removeCardio,
   addTomb, pruneTomb,
   buildTrainLog, syncTrainLog, dedupeLogs,

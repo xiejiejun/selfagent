@@ -1206,24 +1206,50 @@ Page({
     });
   },
 
-  // 训练小结：全部做完时给一次
+  // 训练小结：整场统计 + 每个动作的组数/重量概览/时长
   showSummary() {
     try { wx.removeStorageSync('selfagent_finish_pending_v1'); } catch (e) {}
     const items = engine.dayItems(engine.ensureTrain(store.getTrain()), this.data.date);
-    const s = engine.summarize(items);
-    const vol = s.volume;
-    wx.showModal({
-      title: '训练小结',
-      content: '完成 ' + s.done + '/' + s.total + ' 组 · 容量 ' + vol + ' kg\n' + items.map(it => {
-        if (it.type === 'cardio') {
-          return it.mode === 'sets' ? (it.name + ' ' + (it.doneN || 0) + '/' + (it.sets || 0) + ' 组') : (it.name + ' ' + (it.min || 0) + '′');
-        }
-        return it.name + ' ' + (it.done || 0) + '/' + (it.sets || 0) + ' 组';
-      }).join('\n'),
-      confirmText: '收工', cancelText: '继续练',
-      success: (r) => { if (r.confirm) wx.switchTab({ url: '/pages/log/index' }); }
+    const st = engine.sessionStats(items);
+    const secTxt = (sec) => {
+      const v = Math.round(sec || 0);
+      if (!v) return '';
+      if (v >= 3600) return Math.floor(v / 3600) + ' 小时 ' + Math.floor((v % 3600) / 60) + ' 分';
+      if (v >= 60) return Math.floor(v / 60) + ' 分' + (v % 60 >= 30 ? '半' : '');
+      return v + ' 秒';
+    };
+    const rows = items.map(it => {
+      const gs = (it.groups || []).filter(g => g.done);
+      const sec = gs.reduce((a, g) => a + (Number(g.sec) || 0), 0);
+      let line = '', sets = '';
+      if (it.type === 'cardio' && it.mode !== 'sets') {
+        sets = (it.min || 0) + '′';
+        line = '有氧用时' + (it.dist ? ' · ' + (Math.round(it.dist * 10) / 10) + 'km' : '');
+      } else {
+        const allN = (it.groups || []).length || it.sets || 0;
+        const doneN = (it.groups || []).length ? (it.doneN != null ? it.doneN : (it.done || 0)) : (it.done ? 1 : 0);
+        sets = doneN + '/' + allN + ' 组';
+        line = engine.groupBrief(it.groups, it.uni) || (it.volume ? '容量 ' + it.volume + ' kg' : '未记录重量');
+      }
+      return { uid: it.uid || ('r' + it.name), name: it.name, line, sets, sec: secTxt(sec), cd: it.type === 'cardio' };
+    });
+    this.setData({
+      sumOpen: true,
+      sumDate: this.data.barDate || this.data.date,
+      sum: {
+        time: secTxt(st.totalSec) || '—',
+        timeNote: st.restSec ? '净训练 ' + (secTxt(st.workSec) || '0 秒') + ' · 休息 ' + secTxt(st.restSec) : '按每组计时累计',
+        sets: st.done + '/' + st.total,
+        setsNote: st.total ? '完成度 ' + Math.round(st.done / st.total * 100) + '%' : '暂无组',
+        kg: st.volume ? st.volume.toLocaleString() : '—',
+        ex: st.n
+      },
+      sumRows: rows
     });
   },
+  closeSummary() { this.setData({ sumOpen: false }); },
+  noop() {},
+  endSession() { this.setData({ sumOpen: false }); wx.switchTab({ url: '/pages/log/index' }); },
 
   openEdit(e) {
     const uid = e.currentTarget.dataset.uid;

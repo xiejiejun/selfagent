@@ -435,3 +435,38 @@
 .ch-ph { color: #A9B3AF; }
 .ch-send { flex: none; font-size: 24rpx; color: #B6BEBB; padding: 0 10rpx; }
 .ch-send.on { color: #12A594; font-weight: 600; }
+
+/* ---------- 训练小结浮层 ---------- */
+.smask { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(10, 14, 13, .46); z-index: 950; display: flex; align-items: flex-end; }
+.ssheet {
+  width: 100%; max-height: 84vh; background: #fff;
+  border-radius: 28rpx 28rpx 0 0;
+  padding-bottom: calc(12rpx + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; box-sizing: border-box;
+}
+.sgrab { width: 72rpx; height: 8rpx; border-radius: 8rpx; background: #DDE4E1; margin: 14rpx auto 4rpx; }
+.shead { display: flex; align-items: baseline; justify-content: space-between; padding: 10rpx 32rpx 2rpx; }
+.stitle { font-size: 36rpx; font-weight: 700; color: #14181A; }
+.ssub { font-size: 21rpx; color: #8A9490; }
+
+.sg3 { display: flex; gap: 12rpx; padding: 18rpx 32rpx 6rpx; }
+.sgc { flex: 1; min-width: 0; background: #F5F7F7; border-radius: 16rpx; padding: 18rpx 14rpx; }
+.sgv { display: block; font-size: 34rpx; font-weight: 700; color: #14181A; }
+.sgk { display: block; font-size: 20rpx; color: #8A9490; margin-top: 2rpx; }
+.sgn { display: block; font-size: 18rpx; color: #A9B3AF; margin-top: 6rpx; }
+
+.srows { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10rpx 32rpx 8rpx; }
+.sr { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 0; border-bottom: 1rpx solid #F1F4F3; }
+.sr:last-child { border-bottom: none; }
+.sr-l { flex: 1; min-width: 0; }
+.sr-n { display: block; font-size: 27rpx; font-weight: 600; color: #14181A; }
+.sr-cd { margin-left: 10rpx; font-size: 18rpx; font-weight: 400; color: #12A594; background: #EAF6F3; padding: 2rpx 10rpx; border-radius: 8rpx; vertical-align: 2rpx; }
+.sr-d { display: block; font-size: 21rpx; color: #7E8A86; margin-top: 5rpx; }
+.sr-r { text-align: right; flex: 0 0 auto; }
+.sr-s { display: block; font-size: 25rpx; font-weight: 600; color: #12A594; }
+.sr-t { display: block; font-size: 20rpx; color: #A9B3AF; margin-top: 4rpx; }
+
+.sact { flex: 0 0 auto; display: flex; gap: 12rpx; padding: 14rpx 32rpx 6rpx; border-top: 1rpx solid #EFF2F1; }
+.sbtn { flex: 1; height: 88rpx; line-height: 88rpx; text-align: center; border-radius: 16rpx; font-size: 27rpx; }
+.sbtn.ghost { background: #F1F4F3; color: #5B6461; }
+.sbtn.primary { background: #12A594; color: #fff; font-weight: 600; }
