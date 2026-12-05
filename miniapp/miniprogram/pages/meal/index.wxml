@@ -43,17 +43,18 @@
 
     <!-- 文字兜底 -->
     <block wx:if="{{mode === 'text'}}">
-      <view class="txcard">
-        <view class="tx-h">
-          <text class="tx-t">写一句话就行</text>
-          <text class="tx-cam" bindtap="toCam">去拍一张 ›</text>
-        </view>
-        <textarea class="txa" placeholder="米饭一碗 / 金针菇 80g / 鸡胸肉120g" value="{{textInput}}" bindinput="onTextInput" auto-height maxlength="120" show-confirm-bar="{{false}}" />
-        <view class="tx-btns">
-          <text class="sbtn {{textBusy ? 'off' : ''}}" bindtap="estimateText">{{textBusy ? '估算中…' : '估算'}}</text>
-        </view>
-        <text class="tx-tip">写克重更准（金针菇 80g）；本地表没有的，AI 按食物密度补算</text>
-      </view>
+      <quick-input
+        value="{{textInput}}"
+        placeholder="米饭一碗 / 金针菇 80g / 鸡胸肉120g"
+        tip="写克数更准；AI 会按食物密度补全"
+        main-text="{{textBusy ? '识别中…' : '记下'}}"
+        main-off="{{textBusy}}"
+        maxlength="{{120}}"
+        ghosts="{{camGhosts}}"
+        bind:input="onTextInput"
+        bind:action="onMealQuickAction"
+        bind:submit="estimateText"
+      />
     </block>
 
     <!-- 错误兜底 -->

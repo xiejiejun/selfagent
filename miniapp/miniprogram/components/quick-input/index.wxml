@@ -1,0 +1,31 @@
+<view class="qk-wrap">
+  <view class="qk-card">
+    <textarea
+      class="qk-input"
+      placeholder-class="qk-ph"
+      placeholder="{{placeholder}}"
+      value="{{value}}"
+      maxlength="{{maxlength}}"
+      bindinput="onInput"
+      auto-height
+      show-confirm-bar="{{false}}"
+    />
+
+    <view class="qk-hint" wx:if="{{hint}}" bindtap="onHint">{{hint}}</view>
+
+    <view class="qk-bar">
+      <view class="qk-ghosts">
+        <view
+          class="qk-ghost {{g.on ? 'on' : ''}}"
+          wx:for="{{ghosts}}"
+          wx:key="key"
+          data-key="{{g.key}}"
+          bindtap="onGhost"
+        >{{g.on ? '✓ ' : ''}}{{g.label}}</view>
+      </view>
+      <view class="qk-main {{mainOff ? 'off' : ''}}" bindtap="onSubmit">{{mainText}}</view>
+    </view>
+  </view>
+
+  <text class="qk-tip" wx:if="{{tip}}">{{tip}}</text>
+</view>

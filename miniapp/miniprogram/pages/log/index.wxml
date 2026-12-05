@@ -6,36 +6,19 @@
 
   <!-- 快记 -->
   <block wx:if="{{tab === 'log'}}">
-    <view class="quick">
-      <view class="qrow">
-        <textarea
-          class="qarea"
-          placeholder="今天练了啥、吃了啥，随手记一句"
-          value="{{quickText}}"
-          bindinput="onQuickInput"
-          maxlength="600"
-          auto-height
-          show-confirm-bar="{{false}}"
-        />
-        <view class="qcam" bindtap="goCam" aria-label="拍一张记饮食">
-          <view class="ico-cam"><view class="cam-lens"></view></view>
-          <text class="cam-t">拍照</text>
-        </view>
-      </view>
-      <view class="hintrow" wx:if="{{parseHint}}">
-        <text class="infer fit" bindtap="convertTrain">这句像训练：{{parseHint.name}} {{parseHint.sets}}×{{parseHint.reps}}{{parseHint.weight ? ' ' + parseHint.weight + 'kg' : ''}} · 转成训练 ›</text>
-      </view>
-
-      <view class="qfoot">
-        <view class="qleft">
-          <text class="yt {{yesterday ? 'on' : ''}}" bindtap="toggleYesterday">{{yesterday ? '✓ ' : ''}}记到昨天</text>
-          <text class="demo" bindtap="loadDemo">载入示例</text>
-        </view>
-        <view class="qright">
-          <text class="qs on" bindtap="saveQuick">保存</text>
-        </view>
-      </view>
-    </view>
+    <quick-input
+      class="qk-in"
+      value="{{quickText}}"
+      placeholder="今天练了啥、吃了啥，随手记一句"
+      hint="{{parseHint ? '这句像训练：' + parseHint.name + ' ' + parseHint.sets + '×' + parseHint.reps + (parseHint.weight ? ' ' + parseHint.weight + 'kg' : '') + ' · 转成训练 ›' : ''}}"
+      tip="写训练会自动认成动作，比如「12×4 20kg 卧推」"
+      main-text="保存"
+      ghosts="{{quickGhosts}}"
+      bind:input="onQuickInput"
+      bind:action="onQuickAction"
+      bind:hint="convertTrain"
+      bind:submit="saveQuick"
+    />
 
     <!-- 时间线 -->
     <view class="tl-grp" wx:for="{{groups}}" wx:key="date" wx:for-item="grp">

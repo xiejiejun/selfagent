@@ -1,0 +1,80 @@
+/* 宿主节点铺满：自定义组件默认是行内盒子，不声明会缩成内容宽 */
+:host { display: block; width: 100%; }
+
+/* 快速输入卡：记录页 / 饮食页 / 以后任何「写一句话」入口共用。
+   一套 token：卡 radius 16、padding 16、1rpx #EEF1F0 边无阴影；
+   主操作右下实心胶囊（h 34 / padding 0 18 / radius 17），次要操作 ghost 小胶囊（h 30 / 1rpx 描边）。 */
+.qk-wrap { width: 100%; box-sizing: border-box; }
+
+.qk-card {
+  background: #fff;
+  border: 1rpx solid #EEF1F0;
+  border-radius: 32rpx;
+  padding: 32rpx;
+  box-sizing: border-box;
+}
+
+/* 输入区：只留占位符，不设标题；最小高 88 */
+.qk-input {
+  width: 100%;
+  min-height: 176rpx;
+  font-size: 30rpx;
+  line-height: 1.6;
+  color: #14181A;
+  box-sizing: border-box;
+}
+.qk-ph { color: #A9B3AF; font-size: 30rpx; }
+
+/* 可选提示行（如「这句像训练 · 转成训练」），不占操作行 */
+.qk-hint {
+  margin-top: 16rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #0E8677;
+}
+
+.qk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 20rpx;
+}
+.qk-ghosts { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; }
+.qk-ghost {
+  height: 60rpx;
+  line-height: 58rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #E3E8E6;
+  border-radius: 30rpx;
+  background: #fff;
+  font-size: 22rpx;
+  color: #5B6461;
+}
+.qk-ghost.on { color: #0E8677; border-color: #0E8677; background: #F1FAF8; }
+.qk-ghost:active { background: #F2F6F5; }
+
+/* 主操作：固定实心胶囊，禁止通栏 */
+.qk-main {
+  flex: none;
+  height: 68rpx;
+  line-height: 68rpx;
+  padding: 0 36rpx;
+  border-radius: 34rpx;
+  background: #12A594;
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.qk-main:active { background: #0E8677; }
+.qk-main.off { background: #DCE3E1; color: #fff; }
+
+/* 辅助说明：卡外 12px 灰字，一行 */
+.qk-tip {
+  display: block;
+  margin-top: 24rpx;
+  padding: 0 8rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: #A9B3AF;
+}

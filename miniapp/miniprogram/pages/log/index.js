@@ -107,6 +107,7 @@ Page({
     tab: 'log',
     groups: [],
     quickText: '',
+    quickGhosts: [],
     editorVisible: false,
     payload: null,
     mealEdit: null,
@@ -126,8 +127,26 @@ Page({
     cEnd: ''
   },
 
-  onLoad() { this.refresh(); },
-  onShow() { this.refresh(); },
+  onLoad() { this.refresh(); this.syncGhosts(); },
+  onShow() { this.refresh(); this.syncGhosts(); },
+
+  // 快速输入卡的次要操作（ghost 胶囊）：记到昨天 / 拍照 / 载入示例
+  syncGhosts() {
+    this.setData({
+      quickGhosts: [
+        { key: 'yesterday', label: '记到昨天', on: !!this.data.yesterday },
+        { key: 'cam', label: '拍照' },
+        { key: 'demo', label: '载入示例' }
+      ]
+    });
+  },
+
+  onQuickAction(e) {
+    const k = e.detail.key;
+    if (k === 'yesterday') return this.toggleYesterday();
+    if (k === 'cam') return this.goCam();
+    if (k === 'demo') return this.loadDemo();
+  },
 
   noop() {},
 
@@ -285,7 +304,7 @@ Page({
     });
   },
 
-  toggleYesterday() { this.setData({ yesterday: !this.data.yesterday }); },
+  toggleYesterday() { this.setData({ yesterday: !this.data.yesterday }, () => this.syncGhosts()); },
 
   loadDemo() {
     this.setData({

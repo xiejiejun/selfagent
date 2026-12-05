@@ -1,18 +1,14 @@
 .page { padding: 24rpx 24rpx 200rpx; }
 
 /* 记录/统计 切换 */
-.seg { display: inline-flex; padding: 4rpx; background: #EAEFED; border-radius: 14rpx; margin-bottom: 18rpx; }
+.seg { display: inline-flex; padding: 4rpx; background: #EAEFED; border-radius: 14rpx; margin-bottom: 24rpx; }
 .sg { min-width: 130rpx; height: 56rpx; line-height: 56rpx; text-align: center; font-size: 24rpx; color: #5B6461; border-radius: 10rpx; }
 .sg.on { background: #fff; color: #14181A; font-weight: 600; }
 
+/* 快速输入卡：与时间线留 12px 呼吸 */
+.qk-in { display: block; margin-bottom: 24rpx; }
+
 .tl-grp { width: 100%; }
-.hintrow { margin-top: 12rpx; }
-.infer { font-size: 21rpx; color: #12A594; background: #EFF9F7; border-radius: 10rpx; padding: 8rpx 14rpx; display: inline-block; }
-.infer.fit { color: #0E8677; }
-.qleft { display: flex; align-items: center; gap: 16rpx; }
-.yt { font-size: 20rpx; color: #8A9490; border: 1rpx solid #E3E8E6; border-radius: 8rpx; padding: 6rpx 12rpx; }
-.yt.on { color: #12A594; border-color: #12A594; background: #F1FAF8; }
-.demo { font-size: 20rpx; color: #A9B3AF; }
 
 /* 统计 */
 .ranges { display: flex; align-items: center; gap: 10rpx; margin-bottom: 16rpx; }
@@ -77,12 +73,6 @@
 
 .cta { margin: 24rpx auto 0; width: 260rpx; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 14rpx; background: #12A594; color: #fff; font-size: 25rpx; }
 
-.quick { background: #fff; border-radius: 20rpx; padding: 20rpx 22rpx; margin-bottom: 24rpx; }
-.qarea { width: 100%; min-height: 120rpx; font-size: 27rpx; color: #14181A; line-height: 1.5; }
-.qfoot { display: flex; align-items: center; justify-content: space-between; margin-top: 10rpx; }
-.qtip { font-size: 21rpx; color: #A9B3AF; }
-.qs { font-size: 26rpx; color: #fff; background: #12A594; border-radius: 12rpx; padding: 12rpx 30rpx; }
-.qs.off { background: #DCE3E1; }
 
 .dl { display: flex; align-items: center; justify-content: space-between; padding: 8rpx 6rpx 12rpx; }
 .dname { font-size: 26rpx; color: #5B6461; font-weight: 600; }
@@ -128,27 +118,6 @@
 .score-tags { display: flex; gap: 12rpx; margin-top: 10rpx; }
 .stag { font-size: 20rpx; color: #0E8677; background: #EEF7F5; border-radius: 14rpx; padding: 4rpx 14rpx; }
 
-/* 饮食入口：输入框行右侧的相机 icon */
-.qrow { display: flex; align-items: flex-end; gap: 8rpx; }
-.qarea { flex: 1; min-width: 0; }
-/* 拍照 = 图标 + 「拍照」二字，不再裸放 emoji；胶囊命中区 64rpx 高 */
-.qcam {
-  display: flex; align-items: center; gap: 8rpx; flex: none;
-  height: 64rpx; padding: 0 18rpx; box-sizing: border-box;
-  background: #fff; border: 1rpx solid #DCE3E1; border-radius: 32rpx;
-}
-.qcam:active { background: #F2F6F5; }
-.cam-t { font-size: 22rpx; line-height: 1; color: #5B6461; }
-.ico-cam {
-  position: relative; width: 28rpx; height: 22rpx; box-sizing: border-box;
-  border: 2rpx solid #5B6461; border-radius: 6rpx; flex: none;
-}
-.cam-lens {
-  position: absolute; left: 50%; top: 50%; width: 10rpx; height: 10rpx;
-  margin: -5rpx 0 0 -5rpx; box-sizing: border-box;
-  border: 2rpx solid #5B6461; border-radius: 50%;
-}
-.qright { display: flex; align-items: center; }
 
 .mcard-h { display: flex; align-items: baseline; gap: 6rpx; margin: 14rpx 0 6rpx; min-width: 0; }
 .mh-l { font-size: 24rpx; color: #5B6461; flex: none; }

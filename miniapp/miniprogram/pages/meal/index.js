@@ -72,6 +72,7 @@ Page({
     addText: '',
     textInput: '',
     textBusy: false,
+    camGhosts: [{ key: 'cam', label: '拍照' }],
     keep: false,
     gramIdx: -1,
     gramText: ''
@@ -367,6 +368,11 @@ Page({
   },
 
   onTextInput(e) { this.setData({ textInput: e.detail.value }); },
+
+  // 快速输入卡的 ghost：拍照（原来的「去拍一张 ›」绿字链收进胶囊）
+  onMealQuickAction(e) {
+    if (e.detail.key === 'cam') this.toCam();
+  },
 
   // 文字兜底：本地食物库先算，零网络；认不出再加 AI 估
   estimateText() {

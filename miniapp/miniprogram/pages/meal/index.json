@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "饮食记录",
-  "usingComponents": {}
+  "usingComponents": {
+    "quick-input": "/components/quick-input/index"
+  }
 }
