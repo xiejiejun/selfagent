@@ -166,3 +166,29 @@
 .sp-n { display: block; font-size: 23rpx; color: #14181A; font-weight: 600; }
 .sp-s { display: block; margin-top: 3rpx; font-size: 19rpx; color: #8A9490; }
 .sp-go { flex: none; font-size: 21rpx; color: #12A594; }
+
+/* 关于：版本与更新记录 */
+.ver {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  padding: 26rpx 24rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  border: 1rpx solid #EBF0EE;
+  margin-bottom: 16rpx;
+}
+.ver-n { font-size: 26rpx; font-weight: 600; color: #14181A; }
+.ver-v { font-size: 40rpx; font-weight: 700; color: #12A594; letter-spacing: 1rpx; }
+.ver-s { font-size: 21rpx; color: #8A9490; }
+.rel {
+  padding: 18rpx 20rpx;
+  border-radius: 16rpx;
+  background: #fff;
+  border: 1rpx solid #EBF0EE;
+  margin-bottom: 12rpx;
+}
+.rel-h { display: flex; align-items: baseline; gap: 12rpx; }
+.rel-v { font-size: 25rpx; font-weight: 600; color: #14181A; }
+.rel-d { font-size: 20rpx; color: #A9B3AF; }
+.rel-s { display: block; margin-top: 6rpx; font-size: 22rpx; color: #5A6461; line-height: 1.5; }

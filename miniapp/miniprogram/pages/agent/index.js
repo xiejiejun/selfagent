@@ -13,7 +13,7 @@ const journal = require('../../libs/journal');
 const MOOD_WORD = ['很糟', '低落', '一般', '不错', '很好'];
 function moodLabel(v) { return MOOD_WORD[Math.max(0, Math.min(4, Math.round(v) - 1))]; }
 
-const SUGGEST = ['本周练了几次', '本周容量多少', '状态最差的一天', '最久没练的部位'];
+const SUGGEST = ['本周练了几次', '本周容量多少', '这周蛋白质够吗', '最久没练的部位'];
 const REST_SLOTS = ['0-4', '4-8', '8-12', '12-16', '16-20', '20-24'];
 const REST_ROWS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -96,7 +96,6 @@ Page({
     barOK: false,
     lineLabels: [],
     lineSeries: [],
-    lineOK: false,
     openIns: -1,
     askOpen: false,
     askUnread: false,
@@ -209,7 +208,6 @@ Page({
       { color: '#12A594', data: recentAsc.map(l => Number(l.score) > 0 ? Number(l.score) : null) },
       { color: '#E3B341', data: recentAsc.map(l => Number(l.mood) > 0 ? Number(l.mood) : null) }
     ];
-    const lineOK = recentAsc.filter(l => Number(l.score) > 0 && Number(l.mood) > 0).length >= 3;
 
     // 训练量与规律：7/30/90 全局联动。≤14 天按日，>14 天按周聚合（否则柱子细成头发丝）
     const crossDays = days.slice().reverse();
@@ -257,10 +255,6 @@ Page({
       const it = d.items && d.items[0];
       return { t: engine.shortDate(d.date) + (it && it.part ? ' · ' + it.part : ''), v: d.done + '组 · ' + d.volume + 'kg' };
     });
-    const evNotes = recent.slice(0, 3).map(l => ({
-      t: engine.shortDate(l.date),
-      v: (Number(l.score) > 0 ? '精力 ' + Number(l.score) : '') + (Number(l.mood) > 0 ? ' 情绪 ' + moodLabel(Number(l.mood)) : '')
-    }));
 
     // 近 7 条 vs 上一个 7 条：高亮卡的对比箭头
     const noteDesc = notes.filter(l => Number(l.score) > 0 || Number(l.mood) > 0)
@@ -282,20 +276,6 @@ Page({
     const leastSet = poolParts.length ? poolParts[poolParts.length - 1] : null;
 
     const insights = [];
-
-    // 高亮卡 1：精力与情绪（折线 + 数字对比 + 一句话）
-    insights.push({
-      hi: true, chart: 'line', k: 'energy', t: '精力与情绪',
-      v: energy == null ? '—' : energy.toFixed(1),
-      stat: energy == null
-        ? '还没有精力/情绪打分'
-        : '精力 ' + energy.toFixed(1) + darrow(energy, ePrev) + ' · 情绪 ' + (mood == null ? '—' : mood.toFixed(1) + darrow(mood, mPrev)),
-      sub: '近 ' + recent.length + ' 条记录 · ' + (lineOK ? '7 日双线' : '不足 3 条，先看示意'),
-      fb: energy == null
-        ? '先记满 3 条精力打分，这里才出可比曲线；单看一天的数字判断不了状态。'
-        : '精力均值 ' + energy.toFixed(1) + '，最近 7 条里 ' + lowE + ' 条低于 3；连着低就先降一组重量再练。',
-      ev: evNotes
-    });
 
     // 高亮卡 2：训练量与规律（双柱 + 数字对比 + 一句话）
     insights.push({
@@ -359,7 +339,7 @@ Page({
     });
 
     const heat = this.buildHeat(notes);
-    // 分析解锁：口径是「有记录的天数」（训练 / 随手记 / 每日复盘都算），满 3 天才渲染图表
+    // 分析解锁：口径是「有记录的天数」（训练 / 饮食 / 旧复盘数据都算），满 3 天才渲染图表
     const daySet = {};
     // days 从今天往前排，最后一条才是最老的那天
     const since = days.length ? days[days.length - 1].date : '';
@@ -385,7 +365,6 @@ Page({
       barOK,
       lineLabels,
       lineSeries,
-      lineOK,
       crossLabels,
       crossVol,
       crossCd,
@@ -464,7 +443,6 @@ Page({
     const p = this.data.prog || {};
     if (this.data.radarOK) this.drawRadar(p.radar || []);
     if (this.data.curve) this.drawCurve(this.data.curve);
-    if (this.data.lineOK) this.drawEnergy();
     if (this.data.crossOK) this.drawDual();
   },
 
@@ -937,7 +915,7 @@ Page({
   },
 
   goLog() {
-    wx.switchTab({ url: '/pages/log/index' });
+    wx.switchTab({ url: '/pages/train/index' });
   },
 
   goReport() {

@@ -18,7 +18,7 @@ Component({
   },
 
   data: {
-    mode: 'record',
+    mode: 'meal',
     left: 0,
     top: 0,
     mvX: 0,
@@ -68,7 +68,8 @@ Component({
       let cfg = {};
       try { cfg = wx.getStorageSync(CFG_KEY) || {}; } catch (e) { cfg = {}; }
       this._cfg = {
-        mode: cfg.mode === 'focus' ? 'focus' : 'record',
+        // 旧版本存的是 record（随手记），新口径统一映射成 meal（记饮食）
+        mode: cfg.mode === 'focus' ? 'focus' : 'meal',
         manual: !!cfg.manual,   // 用户长按菜单手动选过挡位 → 换页不再自动改
         side: cfg.side === 'left' ? 'left' : 'right',
         bottom: typeof cfg.bottom === 'number' ? cfg.bottom : this.data.bottom,
@@ -80,10 +81,10 @@ Component({
 
     sizePx() { return SIZE_RPX * this._px; },
 
-    // 挡位跟场景走：刚练完 → 小结；专注中/今天有没做完的组 → 练；否则 → 记
+    // 挡位跟场景走：刚练完 → 小结；专注中/今天有没做完的组 → 练；否则 → 吃
     // 用户长按菜单手动选过挡位后，换页只认手动选择（刚练完的小结仍然优先）
     autoMode() {
-      let mode = 'record';
+      let mode = 'meal';
       try {
         const pend = Number(wx.getStorageSync(FINISH_KEY) || 0);
         if (pend && Date.now() - pend < 3 * 3600 * 1000) mode = 'summary';
@@ -98,7 +99,7 @@ Component({
             const st = engine.dayStat(engine.ensureTrain(store.getTrain()), today);
             const total = (st.total || 0) + (st.cardioSets || 0);
             if (st.done > 0 && total > st.done) mode = 'focus';
-            else mode = 'record';
+            else mode = 'meal';
           }
         }
       } catch (e) { mode = this._cfg.mode; }
@@ -227,13 +228,13 @@ Component({
       this.openNote();
     },
 
-    pickRecord() {
+    pickMeal() {
       this._suppressTap = false;
-      this._cfg.mode = 'record';
+      this._cfg.mode = 'meal';
       this._cfg.manual = true;
-      this.setData({ mode: 'record', menuOn: false, countText: '' });
+      this.setData({ mode: 'meal', menuOn: false, countText: '' });
       this.persist();
-      wx.showToast({ title: '已切到随手记', icon: 'none' });
+      wx.showToast({ title: '已切到记饮食', icon: 'none' });
     },
 
     pickFocus() {
@@ -277,7 +278,7 @@ Component({
         const kind = cm[1] ? cm[1].replace(/跑$/,'跑步').replace(/走$/,'走路').replace(/骑$/,'骑行') : '有氧';
         return '有氧 · ' + kind + ' · ' + cm[2] + cm[3];
       }
-      return '记录 · 附精力/情绪';
+      return '饮食 · 待估算热量';
     },
 
     // 下拉手势关闭
@@ -320,7 +321,7 @@ Component({
       this.setData({ [k]: Number(e.detail.value) });
     },
 
-    // 随手记里的拍照入口：先收面板，再进全屏相机（识别完直接出确认卡）
+    // 快记面板里的拍照入口：先收面板，再进全屏相机（识别完直接出确认卡）
     goCam() {
       if (this._prevTimer) { clearTimeout(this._prevTimer); this._prevTimer = null; }
       this.setData({ noteOn: false, noteText: '', notePrev: '', sheetDy: 0, noteEnergy: 0, noteMood: 0, menuOn: false });
@@ -329,15 +330,11 @@ Component({
 
     saveNote() {
       const txt = (this.data.noteText || '').trim();
-      const score = this.data.noteEnergy || null;
-      const mood = this.data.noteMood || null;
-      // 只点了档位也能存：用档位词兜底，不逼用户必须先写一句话
-      if (!txt && !score && !mood) { wx.showToast({ title: '写一句或点一档', icon: 'none' }); return; }
-      const body = txt || [score ? '精力' + this.data.energyLabels[score - 1] : '', mood ? '情绪' + this.data.moodLabels[mood - 1] : ''].filter(Boolean).join(' · ');
-      actions.addNote(body, { score, mood });
+      if (!txt) { wx.showToast({ title: '写一句吃了什么', icon: 'none' }); return; }
+      actions.addNote(txt, {});
       this.setData({ noteOn: false, noteText: '', notePrev: '', sheetDy: 0, noteEnergy: 0, noteMood: 0 });
       wx.showToast({ title: '已记录', icon: 'none' });
-      this.triggerEvent('noted', { text: body });
+      this.triggerEvent('noted', { text: txt });
     }
   }
 });

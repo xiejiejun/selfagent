@@ -112,25 +112,28 @@ Page({
     const items = engine.dayItems(train, todayKey);
 
     const pct = t.total ? Math.round(t.done / t.total * 100) : 0;
-    const logsToday = logs.filter(l => l && l.date === todayKey && l.kind !== 'train').length;
     const weekDays = week.filter(d => d.volume > 0 || d.done > 0 || d.cardioMin > 0).length;
     const weekSets = week.reduce((a, d) => a + (d.done || 0), 0);
 
-    const lastLog = (logs.filter(l => l && l.kind !== 'train' && l.date).map(l => l.date).sort().pop()) || '';
+    const lastTrain = ((train.records || []).concat(train.cardio || []))
+      .filter(x => x && x.date && !x.skipped).map(x => x.date).sort().pop() || '';
     let sub = '';
-    if (!logs.length) sub = '写下第一条，开始认识自己';
-    else if (streak >= 2) sub = '连续 ' + streak + ' 天有记录';
-    else if (lastLog) {
-      const gap = Math.round((new Date(todayKey + 'T00:00:00') - new Date(lastLog + 'T00:00:00')) / 864e5);
-      sub = gap <= 0 ? '今天已经记过了' : '上次记录在 ' + gap + ' 天前';
+    if (!lastTrain) sub = '练第一组，今天就算开始';
+    else if (streak >= 2) sub = '连续 ' + streak + ' 天有训练';
+    else {
+      const gap = Math.round((new Date(todayKey + 'T00:00:00') - new Date(lastTrain + 'T00:00:00')) / 864e5);
+      sub = gap <= 0 ? '今天已经练过了' : '上次训练在 ' + gap + ' 天前';
     }
 
     // 阶梯解锁：3 条 → 信号条；7 条 → 训练摘要（上次训练 / 连续 / 节奏）；14 天有记录 → 周报
+    // 计数口径：训练事件 + 饮食记录（状态记录已下线，不再计入）
     const recN = ((train.records || []).length) + ((train.cardio || []).length);
-    const noteN = logs.filter(l => l && l.kind !== 'train').length;
+    const mealN = logs.filter(l => l && l.kind === 'meal').length;
+    // 老用户兜底：旧口径只会更大，取两者最大值，避免「已解锁又回锁」
     let ckN = 0;
     try { ckN = Object.keys(journal.allCheckins() || {}).length; } catch (e) { ckN = 0; }
-    const totalN = recN + noteN + ckN;
+    const legacyN = recN + logs.filter(l => l && l.kind !== 'train').length + ckN;
+    const totalN = Math.max(recN + mealN, legacyN);
     const daySet = {};
     (train.records || []).forEach(r => { if (r && r.date) daySet[r.date] = 1; });
     (train.cardio || []).forEach(c => { if (c && c.date && !c.skipped) daySet[c.date] = 1; });
@@ -139,14 +142,14 @@ Page({
     const dataDays = Object.keys(daySet).length;
     const lvl = dataDays >= 14 ? 3 : (totalN >= 7 ? 2 : (totalN >= 3 ? 1 : 0));
     const needText = lvl === 0
-      ? '再记 ' + Math.max(1, 3 - totalN) + ' 条，解锁信号条：今天没记录 · 训练间隔 · 部位提醒'
+      ? '再有 ' + Math.max(1, 3 - totalN) + ' 条训练或饮食，解锁信号条：训练间隔 · 部位提醒 · 饮食热量'
       : lvl === 1
-        ? '再记 ' + Math.max(1, 7 - totalN) + ' 条，解锁训练摘要：上次训练 · 连续天数 · 本周节奏'
+        ? '再有 ' + Math.max(1, 7 - totalN) + ' 条训练或饮食，解锁训练摘要：上次训练 · 连续天数 · 本周节奏'
         : lvl === 2
           ? '再有 ' + Math.max(1, 14 - dataDays) + ' 天有记录，解锁周报：13 周热力 · 本周回顾'
           : '';
     const headLine = lvl === 0
-      ? (totalN === 0 ? '第一天：先记一条，或直接练一组' : '已经有 ' + totalN + ' 条，接着来就好')
+      ? (totalN === 0 ? '第一天：练一组，或拍一张吃的' : '已经有 ' + totalN + ' 条训练/饮食，接着来就好')
       : (sub || '今天还没开始');
 
     const dec = decision.daily(train, logs, actions.customList());
@@ -217,7 +220,7 @@ Page({
     // 一次性解锁卡：每级只弹一次
     const seenLv = Number(wx.getStorageSync('selfagent_unlock_v1') || 0) || 0;
     const UNLOCK = {
-      1: { t: '信号条已解锁', s: '从今天起，首页会替你盯着该注意什么。', l: ['今天还没记，就提醒写一句', '几天没练，就提醒间隔与恢复', '某个部位久了，就提醒补练'] },
+      1: { t: '信号条已解锁', s: '从今天起，首页会替你盯着该注意什么。', l: ['几天没练，就提醒间隔与恢复', '某个部位久了，就提醒补练', '吃得超了，就提醒热量差'] },
       2: { t: '训练摘要已解锁', s: '练完回到首页，看到的是一张成绩单。', l: ['今日已练：组数 / 容量 / 时长', '明天练什么，练完就预告', '连续天数 + 本周节奏', '上次训练一键再来一次'] },
       3: { t: '周报已解锁', s: '半个月的数据攒出来了，能看到节奏了。', l: ['近 13 周记录热力（分析页）', '本周回顾：本周 vs 上周', '一键生成分享图'] }
     };
@@ -229,7 +232,7 @@ Page({
     }
 
 
-    const sigs = this.buildSignals(train, logs, todayKey, week, logsToday);
+    const sigs = this.buildSignals(train, logs, todayKey, week);
     const card = this.reviewData(train, logs);
     const seen = wx.getStorageSync(REVIEW_SEEN) === '1';
     const isSunday = new Date().getDay() === 0;
@@ -411,12 +414,12 @@ Page({
     const train = engine.ensureTrain(store.getTrain());
     const logs = store.getLogs() || [];
     const week = engine.lastNDays(train, 7);
-    const recent = logs.filter(l => l.kind !== 'train').slice(-3).map(l => (l.content || '').slice(0, 30));
+    const recent = logs.filter(l => l && l.kind === 'meal').slice(-3).map(l => (l.content || '').slice(0, 30));
     setTimeout(() => {
       ai.ask({
         messages: [
-          { role: 'system', content: '你是训练与作息教练。只输出一句 40 字内中文洞察，带具体数字，不加引号。' },
-          { role: 'user', content: '近7天：训练' + week.filter(d => d.done || d.cardioMin).length + '天，' + week.reduce((a, d) => a + d.done, 0) + '组，容量' + week.reduce((a, d) => a + d.volume, 0) + 'kg；最近记录：' + (recent.join(' | ') || '无') }
+          { role: 'system', content: '你是训练与饮食教练。只输出一句 40 字内中文洞察，带具体数字，不加引号。' },
+          { role: 'user', content: '近7天：训练' + week.filter(d => d.done || d.cardioMin).length + '天，' + week.reduce((a, d) => a + d.done, 0) + '组，容量' + week.reduce((a, d) => a + d.volume, 0) + 'kg；最近饮食：' + (recent.join(' | ') || '无') }
         ],
         max_tokens: 80,
         temperature: 0.4
@@ -442,10 +445,9 @@ Page({
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   },
 
-  // 首页信号：今天没记 / 多天没练 / 本周记录对比 / 训练次日精力 / 部位太久没练
-  buildSignals(train, logs, todayKey, week, logsToday) {
+  // 首页信号：多天没练 / 饮食热量偏离 / 部位太久没练
+  buildSignals(train, logs, todayKey, week) {
     const out = [];
-    if (!logsToday) out.push({ t: '今天还没有记录，写一句就够', go: 'log' });
 
     const lastRec = (train.records || []).filter(r => r && r.date).map(r => r.date).sort().pop() || '';
     const noTrain = lastRec ? Math.round((new Date(todayKey + 'T00:00:00') - new Date(lastRec + 'T00:00:00')) / 864e5) : 0;
@@ -455,37 +457,6 @@ Page({
       out.push({ t: '已 ' + noTrain + ' 天没训练 · ' + rc.text, go: 'train' });
     }
 
-    const wA = week[0].date;
-    const wB = week[week.length - 1].date;
-    const prevEnd = new Date(new Date(wA + 'T00:00:00').getTime() - 864e5);
-    const prevStart = new Date(prevEnd.getTime() - 6 * 864e5);
-    const pk = d => { const x = new Date(d); return engine.dayKey(x); };
-    const ps = pk(prevStart), pe = pk(prevEnd);
-    const curN = logs.filter(l => l && l.kind !== 'train' && l.date >= wA && l.date <= wB).length;
-    const prevN = logs.filter(l => l && l.kind !== 'train' && l.date >= ps && l.date <= pe).length;
-    if (prevN > 0 && curN !== prevN) out.push({ t: '本周 ' + curN + ' 条记录，上周 ' + prevN + ' 条', go: 'log' });
-
-    // 训练日次日精力 vs 其它日
-    const trainDays = {};
-    (train.records || []).forEach(r => { if (r.date) trainDays[r.date] = 1; });
-    const byDay = {};
-    logs.forEach(l => { if (l.kind === 'train' || !l.date) return; (byDay[l.date] = byDay[l.date] || []).push(+(l.score || 0)); });
-    const nextS = [], otherS = [];
-    Object.keys(byDay).forEach(d => {
-      const v = byDay[d].filter(x => x > 0);
-      if (!v.length) return;
-      const mean = v.reduce((a, b) => a + b, 0) / v.length;
-      const prev = engine.dayKey(new Date(new Date(d + 'T00:00:00').getTime() - 864e5));
-      (trainDays[prev] ? nextS : otherS).push(mean);
-    });
-    if (nextS.length >= 2 && otherS.length >= 2) {
-      const a = nextS.reduce((x, y) => x + y, 0) / nextS.length;
-      const b = otherS.reduce((x, y) => x + y, 0) / otherS.length;
-      if (Math.abs(a - b) >= 0.3) {
-        out.push({ t: '训练次日精力 ' + a.toFixed(1) + '，其它日 ' + b.toFixed(1) + (a < b ? ' · 强度可能偏高' : ' · 训练在帮你'), go: 'agent' });
-      }
-    }
-
     // 饮食：昨天热量 vs 本周记录日均，只在差得明显时说
     const yk = engine.dayKey(new Date(Date.now() - 864e5));
     const yCal = food.kcalOfDay(logs, yk);
@@ -493,7 +464,7 @@ Page({
     if (yCal > 0 && mt.dayCount >= 2 && mt.avg > 0) {
       const diff = Math.round((yCal - mt.avg) / mt.avg * 100);
       if (Math.abs(diff) >= 25) {
-        out.push({ t: '昨天约 ' + yCal + ' kcal · 比这周日均' + (diff > 0 ? '高 ' : '低 ') + Math.abs(diff) + '%', go: 'log' });
+        out.push({ t: '昨天约 ' + yCal + ' kcal · 比这周日均' + (diff > 0 ? '高 ' : '低 ') + Math.abs(diff) + '%', go: 'meal' });
       }
     }
 
@@ -691,12 +662,6 @@ Page({
     this.openLibrary();
   },
 
-  coldNote() {
-    const c = this.selectComponent('#orb');
-    if (c && c.openNote) { c.openNote(); return; }
-    wx.switchTab({ url: '/pages/log/index' });
-  },
-
   coldLib() { this.openLibrary(); },
 
   // 今日动作的小圆点：点一下就记一组
@@ -731,7 +696,7 @@ Page({
     const ds = e.currentTarget.dataset;
     const go = ds.go;
     if (ds.act === 'part' && ds.part) { this.openSignalPart(ds.part, Number(ds.days) || 0); return; }
-    if (go === 'log') wx.switchTab({ url: '/pages/log/index' });
+    if (go === 'meal') wx.switchTab({ url: '/pages/meal/index' });
     else if (go === 'train') wx.switchTab({ url: '/pages/train/index' });
     else if (go === 'agent') wx.switchTab({ url: '/pages/agent/index' });
     else if (go === 'plan') wx.navigateTo({ url: '/pages/plan/index' });
@@ -891,7 +856,7 @@ Page({
     wx.switchTab({ url: '/pages/train/index' });
   },
 
-  // 打开随手记弹层（供快捷入口/测试调用）
+  // 打开快记弹层（悬浮球）
   openQuickNote() {
     const c = this.selectComponent('#orb');
     if (c && c.openNote) c.openNote();

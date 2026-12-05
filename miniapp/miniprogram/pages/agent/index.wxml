@@ -9,10 +9,9 @@
       <view class="lk-list">
         <view class="lk-i"><text class="lk-n">训练量趋势</text><text class="lk-d">每天练了多少、容量落在哪</text></view>
         <view class="lk-i"><text class="lk-n">部位均衡</text><text class="lk-d">哪些部位练少了，一目了然</text></view>
-        <view class="lk-i"><text class="lk-n">精力与情绪</text><text class="lk-d">训练和状态的连带关系</text></view>
         <view class="lk-i"><text class="lk-n">进步曲线 · PR</text><text class="lk-d">同一动作的重量有没有涨</text></view>
       </view>
-      <view class="lk-cta" bindtap="goLog">去记一条 →</view>
+      <view class="lk-cta" bindtap="goLog">去练今天 →</view>
     </view>
   </block>
 
@@ -136,46 +135,6 @@
       <text class="pname">{{item.name}}</text>
       <view class="ptrack"><view class="pfill cdc" style="width: {{item.pct}}%"></view></view>
       <text class="pval">{{item.min}}′</text>
-    </view>
-  </view>
-
-  <!-- 卡 E：精力与情绪 -->
-  <view class="hlc energy" data-k="energy" bindtap="toggleIns">
-    <view class="hlc-h">
-      <text class="hlc-t">精力与情绪</text>
-      <view class="hlc-num">
-        <text class="hlc-v">{{hiEnergy.v}}</text>
-        <text class="hlc-u">/5</text>
-      </view>
-    </view>
-    <view class="hlc-chart">
-      <canvas wx:if="{{lineOK && !askOpen}}" id="eline" canvas-id="eline" class="eline"></canvas>
-      <view class="skrow" wx:if="{{!lineOK}}" bindtap="goLog">
-        <text class="skrow-t">精力与情绪</text>
-        <text class="skrow-s">{{hasNotes ? '还差几天才成线' : '还没有生活记录'}}</text>
-        <text class="skrow-a">去写一条 ›</text>
-      </view>
-      <view class="lgd" wx:if="{{lineOK}}">
-        <view class="lg-i"><view class="lg-d s1"></view><text>精力</text></view>
-        <view class="lg-i"><view class="lg-d s2"></view><text>情绪</text></view>
-      </view>
-    </view>
-    <view class="hlc-stat">
-      <text class="hlc-s">{{hiEnergy.stat}}</text>
-      <text class="hlc-sub">{{hiEnergy.sub}}</text>
-    </view>
-    <view class="hlc-ai" wx:if="{{hiEnergy.ai}}"><text class="ai-sp">✦</text><text class="ai-tx">{{hiEnergy.ai}}</text></view>
-    <view class="ev-h" wx:if="{{hiEnergy.ev.length}}">
-      <text class="evd">{{hiEnergy.conf}}</text>
-      <text class="ev-t">依据 {{hiEnergy.ev.length}} 条</text>
-      <text class="ev-a">{{openIns === 1 ? '收起' : '展开'}}</text>
-    </view>
-    <view class="ev" wx:if="{{openIns === 1 && hiEnergy.ev.length}}">
-      <view class="ev-row" wx:for="{{hiEnergy.ev}}" wx:for-item="ev" wx:key="t">
-        <text class="ev-k">{{ev.t}}</text>
-        <text class="ev-v">{{ev.v}}</text>
-      </view>
-      <text class="ev-go" catchtap="goEv">查看记录页 ›</text>
     </view>
   </view>
 

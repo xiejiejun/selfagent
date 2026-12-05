@@ -4,7 +4,6 @@
     "pages/home/index",
     "pages/train/index",
     "pages/agent/index",
-    "pages/log/index",
     "pages/setting/index",
     "pages/library/index",
     "pages/focus/index",
@@ -48,12 +47,12 @@
         "text": "训练"
       },
       {
-        "pagePath": "pages/agent/index",
-        "text": "分析"
+        "pagePath": "pages/meal/index",
+        "text": "饮食"
       },
       {
-        "pagePath": "pages/log/index",
-        "text": "记录"
+        "pagePath": "pages/agent/index",
+        "text": "分析"
       },
       {
         "pagePath": "pages/setting/index",

@@ -49,12 +49,5 @@
       <text class="itnone" wx:if="{{!detail.items.length}}">没有训练明细</text>
     </view>
 
-    <view class="ck" wx:if="{{detail.energy || detail.mood || detail.note}}">
-      <text class="ckt">状态</text>
-      <text class="ckl">精力 {{detail.energy || '—'}} / 情绪 {{detail.mood || '—'}}{{detail.sleepH ? ' / 睡眠 ' + detail.sleepH + 'h' : ''}}</text>
-      <text class="ckn" wx:if="{{detail.note}}">{{detail.note}}</text>
-    </view>
-
-    <view class="btn" data-date="{{detail.date}}" bindtap="openReview">编辑这天的复盘</view>
   </view>
 </view>

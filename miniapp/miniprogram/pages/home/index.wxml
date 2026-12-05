@@ -23,12 +23,8 @@
     <text class="dec-ai" wx:if="{{decAi && fb}}">✦ {{decAi}}</text>
   </view>
 
-  <!-- 记录还少时只留两个次级文字入口 -->
+  <!-- 记录还少时只留一个次级文字入口 -->
   <view class="cold-row" wx:if="{{!fb}}">
-    <view class="cold-a" bindtap="coldNote">
-      <text class="ca-t">记一条</text>
-      <text class="ca-s">一句话，30 秒</text>
-    </view>
     <view class="cold-a" bindtap="coldLib">
       <text class="ca-t">找动作</text>
       <text class="ca-s">5000+ 动作库</text>

@@ -8,14 +8,6 @@
       <text class="gr-a">›</text>
     </view>
 
-    <view class="gr" hover-class="gr-hv" bindtap="openPanel" data-p="prefs">
-      <view class="gr-l">
-        <text class="gr-t">记录偏好</text>
-        <text class="gr-s">{{sum.prefs}}</text>
-      </view>
-      <text class="gr-a">›</text>
-    </view>
-
     <view class="gr" hover-class="gr-hv" bindtap="openPanel" data-p="train">
       <view class="gr-l">
         <text class="gr-t">训练设置</text>
@@ -124,34 +116,6 @@
 
         <text class="tip">绑的是「这份数据」，不是账号：换手机用同一个号找回，日常用不打扰。云端只存脱敏号与哈希，明文不落库。</text>
       </view>
-    </block>
-
-    <!-- 记录偏好 -->
-    <block wx:if="{{panel === 'prefs'}}">
-      <view class="type-list">
-        <view class="ty {{activeType === item.key ? 'on' : ''}}" wx:for="{{typesView}}" wx:key="key">
-          <view class="ty-h" data-k="{{item.key}}" bindtap="pickActive">
-            <view class="ty-d" style="background: {{item.color}}"></view>
-            <text class="ty-n">{{item.label}}</text>
-            <text class="ty-x" data-k="{{item.key}}" catchtap="delType">删除类型</text>
-          </view>
-          <view class="ty-tags">
-            <text class="ttag" wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" data-k="{{item.key}}" data-tag="{{tg}}" bindtap="delTag">{{tg}} ×</text>
-            <text class="ttag none" wx:if="{{!item.tags.length}}">还没有标签</text>
-          </view>
-        </view>
-      </view>
-      <view class="frow mt">
-        <text class="fl">新增标签</text>
-        <input class="fi" value="{{newTag}}" bindinput="onNewTag" placeholder="输入标签，自动归入选中的类型" />
-        <text class="fbtn" bindtap="addTag">加入</text>
-      </view>
-      <view class="frow">
-        <text class="fl">新增类型</text>
-        <input class="fi" value="{{newType}}" bindinput="onNewType" placeholder="如 学习 / 社交" />
-        <text class="fbtn" bindtap="addType">新建</text>
-      </view>
-      <text class="tip">点标签可删除；删掉的只是选项，已有记录里的标签原样保留。</text>
     </block>
 
     <!-- 训练设置 -->
@@ -287,10 +251,25 @@
 
     <!-- 关于 -->
     <block wx:if="{{panel === 'about'}}">
+      <view class="ver">
+        <text class="ver-n">SelfAgent</text>
+        <text class="ver-v">{{appVersion}}</text>
+        <text class="ver-s">体验版 · 本地优先</text>
+      </view>
       <view class="lrow" bindtap="replayGuide"><text class="lr-t">新手引导 · 重放</text><text class="lr-a">›</text></view>
       <view class="lrow" bindtap="about"><text class="lr-t">版本与功能速查</text><text class="lr-a">›</text></view>
+
+      <text class="sec-t">更新记录</text>
+      <view class="rel" wx:for="{{releases}}" wx:key="v">
+        <view class="rel-h">
+          <text class="rel-v">{{item.v}}</text>
+          <text class="rel-d">{{item.d}}</text>
+        </view>
+        <text class="rel-s">{{item.s}}</text>
+      </view>
+
       <text class="tip">悬浮球：拖动换位置，点开是快记面板，长按直接进专注训练。</text>
-      <text class="tip">本地优先：日志、训练、设置都在本机；云端只在同步时读写。</text>
+      <text class="tip">本地优先：训练、饮食、设置都在本机；云端只在同步时读写。</text>
     </block>
     </view>
   </scroll-view>

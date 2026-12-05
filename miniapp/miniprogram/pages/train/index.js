@@ -1249,7 +1249,7 @@ Page({
   },
   closeSummary() { this.setData({ sumOpen: false }); },
   noop() {},
-  endSession() { this.setData({ sumOpen: false }); wx.switchTab({ url: '/pages/log/index' }); },
+  endSession() { this.setData({ sumOpen: false }); wx.switchTab({ url: '/pages/home/index' }); },
 
   openEdit(e) {
     const uid = e.currentTarget.dataset.uid;

@@ -390,5 +390,5 @@ Page({
     if (wasShot) wx.redirectTo({ url: '/pages/cam/index' });
   },
 
-  back() { wx.switchTab({ url: '/pages/log/index' }); }
+  back() { wx.switchTab({ url: '/pages/home/index' }); }
 });

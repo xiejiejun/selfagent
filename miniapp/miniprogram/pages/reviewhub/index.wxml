@@ -8,7 +8,7 @@
     <view class="row" data-url="/pages/review/index" bindtap="go">
       <view class="r-l">
         <text class="r-t">每日复盘</text>
-        <text class="r-s">今天练了啥、吃得怎么样、状态几分</text>
+        <text class="r-s">今天练了啥、吃了多少</text>
       </view>
       <text class="r-a">›</text>
     </view>

@@ -20,7 +20,7 @@ Page({
   },
 
   close() {
-    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/log/index' }) });
+    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/meal/index' }) });
   },
 
   shot() {

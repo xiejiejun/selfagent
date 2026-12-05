@@ -22,8 +22,6 @@ Page({
     tops: [],
     prs: [],
     conclusions: [],
-    moodText: '',
-    sleepText: '',
     delta: {},
     aiWeekly: [],
     aiLoading: false
@@ -71,8 +69,6 @@ Page({
       tops: cur.top,
       prs: cur.prs,
       conclusions: concl,
-      moodText: moodAvg ? moodAvg + '/5' : '—',
-      sleepText: sleepAvg ? sleepAvg + ' h' : '—',
       delta: {
         trained: pct(cur.trained, prev.trained),
         volume: pct(cur.volume, prev.volume),

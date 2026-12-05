@@ -8,7 +8,8 @@ const decision = require('../../libs/decision');
 const account = require('../../libs/account/index');
 const LIB = require('../../libs/data/lib');
 
-const PANEL_TITLE = { profile: '个人档案', prefs: '记录偏好', train: '训练设置', ai: '动作与 AI', data: '数据', about: '关于' };
+const PANEL_TITLE = { profile: '个人档案', train: '训练设置', ai: '动作与 AI', data: '数据', about: '关于' };
+const release = require('../../libs/release');
 const TMPL = 'whCghbXJjZbMzZACF7k5lhLSPynVFAUPzFvf7gXrWqM';
 
 Page({
@@ -28,8 +29,10 @@ Page({
     panel: '', panelTitle: '', advOpen: false,
     accPhone: '', accMobile: '', accCode: '', accWait: 0, accBusy: false, accTip: '',
     cfOpen: false, cfPhone: '', cfStats: {}, cfBusy: false, spaces: [], accSkip: false,
-    version: 'v0.9',
-    sum: { profile: '', prefs: '', train: '', ai: '', data: '', about: '' }
+    version: 'v' + release.APP_VERSION,
+    appVersion: 'v' + release.APP_VERSION,
+    releases: release.RELEASES,
+    sum: { profile: '', train: '', ai: '', data: '', about: '' }
   },
 
   onShow() {
@@ -292,7 +295,6 @@ Page({
     const st = store.getSettings() || {};
     const sub = st.sub || {};
     const typesView = settings.types().map(t => ({ key: t.key, label: t.label, color: settings.colorFor(t.key), tags: t.tags || [] }));
-    const tagCount = typesView.reduce((n, t) => n + t.tags.length, 0);
     const logsCount = (store.getLogs() || []).length;
     const recordsCount = (train.records || []).length;
     const cardioCount = (train.cardio || []).length;
@@ -339,11 +341,10 @@ Page({
       version,
       sum: {
         profile: (p.height || p.weight) ? ((p.height || '—') + ' cm · ' + (p.weight || '—') + ' kg') : '还没填',
-        prefs: typesView.length + ' 类型 · ' + tagCount + ' 标签',
         train: '休息 ' + (cfg.rest || 90) + 's · 自动下一组' + (cfg.autoNext ? '开' : '关'),
         ai: (LIB && LIB.length ? LIB.length : '—') + ' 动作 · AI' + (this.data.cloudReady ? '已连接' : '未连接'),
         data: logsCount + ' 日志 · ' + recordsCount + ' 力量 · ' + cardioCount + ' 有氧',
-        about: version + ' · 新手引导'
+        about: version + ' · ' + (release.RELEASES[0] ? release.RELEASES[0].s.slice(0, 14) + '…' : '新手引导')
       }
     });
     if (!this.data.cloudReady) {
@@ -560,9 +561,9 @@ Page({
   replayGuide() {
     wx.showModal({
       title: 'SelfAgent · 三步开始',
-      content: '1) 记录：一句话写下今天，精力与情绪各点一下\n2) 训练：从动作库挑动作，逐组打点或进专注模式\n3) 分析：攒够几条记录后看画像、规划与推演',
-      confirmText: '去记录', cancelText: '知道了',
-      success: (r) => { if (r.confirm) wx.switchTab({ url: '/pages/log/index' }); }
+      content: '1) 训练：从动作库挑动作，逐组打点或进专注模式\n2) 饮食：拍照或说一句，自动估热量\n3) 分析：攒够几天数据后看趋势、衔接与推演',
+      confirmText: '去训练', cancelText: '知道了',
+      success: (r) => { if (r.confirm) wx.switchTab({ url: '/pages/train/index' }); }
     });
   },
 
@@ -574,7 +575,7 @@ Page({
     } catch (e) {}
     wx.showModal({
       title: '关于 SelfAgent 小程序',
-      content: '本地优先：日志、训练、设置都存在手机本地，云端只在点「上传」时同步。\n功能：逐组训练 / 专注计时 / AI 画像与报告 / 统计与周回顾。\n版本 ' + (ui || '本地开发版'),
+      content: '本地优先：训练、饮食、设置都存在手机本地，云端只在点「上传」时同步。\n功能：逐组训练 / 专注计时 / 拍照记饮食 / 趋势与周报。\n版本 ' + ('v' + release.APP_VERSION) + (ui && ui !== release.APP_VERSION ? '（上传号 ' + ui + '）' : '') + '\n最新：' + (release.RELEASES[0] ? release.RELEASES[0].s : ''),
       showCancel: false, confirmText: '知道了'
     });
   },
