@@ -13,6 +13,7 @@ const CAT = {
   drink: '饮料',
   snack: '零食',
   fat: '油脂坚果',
+  cond: '调料佐料',
   dish: '成品菜'   // 混合菜：克数按「一碗/一碟」近似，不细分
 };
 
@@ -223,7 +224,26 @@ const DB = [
   ['凉拌黄瓜', 'dish', 1.0, 2.0, 4.0],
   ['紫菜蛋花汤', 'dish', 3.0, 2.0, 2.0],
   ['番茄蛋汤', 'dish', 2.5, 2.0, 3.0],
-  ['骨头汤', 'dish', 3.0, 5.0, 1.0]
+  ['骨头汤', 'dish', 3.0, 5.0, 1.0],
+
+  // —— 调料佐料（按一汤匙/一撮估，油类热量不能漏） ——
+  ['香菜', 'cond', 2.0, 0.4, 6.2],
+  ['葱花', 'cond', 1.0, 0.2, 6.0],
+  ['蒜泥', 'cond', 4.0, 0.2, 20.0],
+  ['辣椒油', 'cond', 0.5, 99.0, 0.5],
+  ['红油辣子', 'cond', 3.0, 80.0, 8.0],
+  ['辣椒酱', 'cond', 1.5, 2.0, 10.0],
+  ['剁椒', 'cond', 1.5, 1.0, 8.0],
+  ['芝麻', 'cond', 19.0, 46.0, 24.0],
+  ['白芝麻', 'cond', 19.0, 46.0, 24.0],
+  ['香油', 'cond', 0.0, 99.0, 0.0],
+  ['酱油', 'cond', 5.0, 0.0, 6.0],
+  ['生抽', 'cond', 5.0, 0.0, 6.0],
+  ['醋', 'cond', 0.0, 0.0, 2.0],
+  ['花生碎', 'cond', 25.0, 44.0, 16.0],
+  ['芝麻酱', 'cond', 19.0, 53.0, 20.0],
+  ['孜然', 'cond', 18.0, 26.0, 30.0],
+  ['椒盐', 'cond', 2.0, 1.0, 10.0]
 ];
 
 // 别名归一化：识别出的各种叫法 → DB 里的归一化名
@@ -246,18 +266,20 @@ const ALIAS = {
   '纯奶': '牛奶', '鲜奶': '牛奶', '脱脂牛奶': '牛奶',
   '原味酸奶': '酸奶', '希腊酸奶': '酸奶',
   '猕猴桃': '猕猴桃', '奇异果': '猕猴桃',
-  '花生米': '花生', '核桃仁': '核桃', '巴旦木': '杏仁', '腰果': '坚果'
+  '花生米': '花生', '核桃仁': '核桃', '巴旦木': '杏仁', '腰果': '坚果',
+  '辣子': '红油辣子', '红油': '红油辣子', '辣椒面': '辣椒油', '干辣椒': '辣椒油',
+  '芝麻粒': '白芝麻', '熟芝麻': '白芝麻', '葱花末': '葱花', '芫荽': '香菜'
 };
 
 // 份量锚点：一掌心 / 一拳 / 一碗 / 一碟 / 一汤匙 / 一枚鸡蛋大小
 // 每个锚点按食物类别给默认克数；portionType 决定查这张表
 const ANCHOR = {
-  hand:  { staple: 60,  protein: 100, veg: 40,  fruit: 80,  dairy: 120, drink: 0,   snack: 40,  fat: 25,  dish: 80  },
-  fist:  { staple: 150, protein: 120, veg: 80,  fruit: 100, dairy: 150, drink: 0,   snack: 60,  fat: 30,  dish: 120 },
-  bowl:  { staple: 200, protein: 200, veg: 150, fruit: 150, dairy: 250, drink: 250, snack: 120, fat: 0,   dish: 200 },
-  plate: { staple: 150, protein: 150, veg: 100, fruit: 150, dairy: 0,   drink: 0,   snack: 100, fat: 0,   dish: 150 },
-  spoon: { staple: 0,   protein: 0,   veg: 0,   fruit: 0,   dairy: 15,  drink: 0,   snack: 10,  fat: 10,  dish: 15  },
-  egg:   { staple: 50,  protein: 50,  veg: 50,  fruit: 50,  dairy: 50,  drink: 0,   snack: 50,  fat: 50,  dish: 50  }
+  hand:  { staple: 60,  protein: 100, veg: 40,  fruit: 80,  dairy: 120, drink: 0,   snack: 40,  fat: 25,  cond: 5,   dish: 80  },
+  fist:  { staple: 150, protein: 120, veg: 80,  fruit: 100, dairy: 150, drink: 0,   snack: 60,  fat: 30,  cond: 10,  dish: 120 },
+  bowl:  { staple: 200, protein: 200, veg: 150, fruit: 150, dairy: 250, drink: 250, snack: 120, fat: 0,   cond: 20,  dish: 200 },
+  plate: { staple: 150, protein: 150, veg: 100, fruit: 150, dairy: 0,   drink: 0,   snack: 100, fat: 0,   cond: 15,  dish: 150 },
+  spoon: { staple: 0,   protein: 0,   veg: 0,   fruit: 0,   dairy: 15,  drink: 0,   snack: 10,  fat: 10,  cond: 10,  dish: 15  },
+  egg:   { staple: 50,  protein: 50,  veg: 50,  fruit: 50,  dairy: 50,  drink: 0,   snack: 50,  fat: 50,  cond: 5,   dish: 50  }
 };
 
 // 锚点的中文显示

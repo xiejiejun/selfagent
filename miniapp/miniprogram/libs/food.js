@@ -340,9 +340,9 @@ function visionMessages(url, habitHint) {
     '只输出 JSON，不要解释、不要代码块：',
     '{"isFood":true,"meal":"午餐","items":[{"name":"鸡胸肉","portion":"一掌心","portionType":"hand","confidence":0.92,"note":""}],"note":"份量按通用参照估算"}',
     '规则：',
-    '1. 逐个列出看得见的食物，最多 6 样；一大盘混拼盘时只列主体，拿不准的在 note 里写「混盘建议拆图」。',
-    '2. name 用食物通用名（鸡胸肉 / 米饭 / 西兰花…），别写做法或形容词。',
-    '3. portion 只能从这几个通用参照里选最接近的一个：一拳 / 一掌心 / 一碗 / 一碟 / 一汤匙 / 一枚鸡蛋大小；portionType 对应写 fist / hand / bowl / plate / spoon / egg。',
+    '1. 逐个列出看得见的食物，主料、配菜、肉、调味料都算独立一项，最多 8 样；不要写复合名（别写「牛肉面」，拆成「面条」「牛肉」「红油辣子」）。一大盘混拼盘拿不准的在 note 里写「混盘建议拆图」。',
+    '2. name 用食物通用名；带做法的菜可以写做法（如「红烧牛肉」），但肉和主食要分开列，不要并成一个菜名。',
+    '3. portion 只能从这几个通用参照里选最接近的一个：一拳 / 一掌心 / 一碗 / 一碟 / 一汤匙 / 一枚鸡蛋大小；portionType 对应写 fist / hand / bowl / plate / spoon / egg。调味料（油、辣椒、芝麻、香菜、葱花）用 spoon 或 egg。',
     '4. 不要输出 kcal、克数、蛋白质等任何数值，这些由系统换算。',
     '5. confidence 是 0-1 的小数，表示「认没认对 + 份量拿不拿得准」的把握；看不清、被遮挡、混在一起就给 0.3-0.6，并在 note 里说明。',
     '6. 画面不是食物 → {"isFood":false}。',
@@ -358,7 +358,7 @@ function visionMessages(url, habitHint) {
 function visionItems(j) {
   const rows = (j && j.items) || [];
   const items = [];
-  rows.slice(0, 6).forEach((it, idx) => {
+  rows.slice(0, 8).forEach((it, idx) => {
     const raw = String((it && it.name) || '').slice(0, 20);
     if (!raw) return;
     const entry = nutrition.byName(raw);
