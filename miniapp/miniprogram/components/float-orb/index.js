@@ -27,14 +27,6 @@ Component({
     menuOn: false,
     menuLeft: 0,
     pressing: false,
-    noteOn: false,
-    noteText: '',
-    notePrev: '',
-    sheetDy: 0,
-    noteEnergy: 0,
-    noteMood: 0,
-    energyLabels: ['很低', '偏低', '一般', '不错', '充沛'],
-    moodLabels: ['很糟', '低落', '一般', '不错', '很好'],
     countText: ''
   },
 
@@ -215,17 +207,10 @@ Component({
       this.setData({ menuOn: on, menuLeft: Math.round(left) });
     },
 
-    openNote() {
-      this.setData({ noteOn: true, noteText: '', notePrev: '', sheetDy: 0, noteEnergy: 0, noteMood: 0, menuOn: false });
-    },
-
-    onTap() {
-      if (this._suppressTap) { this._suppressTap = false; return; }
-      if (this._lastMoved) return;
-      if (this.data.menuOn) { this.setData({ menuOn: false }); return; }
-      if (this.data.mode === 'summary') { this.triggerEvent('summary'); return; }
-      if (this.data.mode === 'focus') { this.triggerEvent('focus'); return; }
-      this.openNote();
+    // 「吃」：直接进饮食页（拍照 / 一句话 / 今日列表都在那一页）
+    gotoMeal() {
+      this.setData({ menuOn: false });
+      wx.navigateTo({ url: '/pages/meal/index' });
     },
 
     pickMeal() {
@@ -253,88 +238,5 @@ Component({
       this.setData({ menuOn: false });
       wx.navigateTo({ url: '/pages/library/index?from=learn' });
     },
-
-    onNoteInput(e) {
-      const v = e.detail.value;
-      this.setData({ noteText: v, notePrev: '' });
-      if (this._prevTimer) clearTimeout(this._prevTimer);
-      this._prevTimer = setTimeout(() => {
-        this.setData({ notePrev: this.recognize(v) });
-      }, 500);
-    },
-
-    // 保存前的识别预览：规则解析，不调 AI
-    recognize(raw) {
-      const t = String(raw || '').trim();
-      if (!t) return '';
-      const p = mdimport.parseStrength(t);
-      if (p) {
-        const wm = t.match(/(\d+(?:\.\d+)?)\s*(kg|千克|磅|lb)/i);
-        const w = wm ? Number(wm[1]) : (p.weight || 0);
-        return '训练 · ' + p.name + ' · ' + (w ? w + 'kg · ' : '自重 · ') + p.sets + ' 组 × ' + p.reps + ' 次';
-      }
-      const cm = t.match(/(跑步|跑|走路|走|骑行|骑|椭圆机|跳绳|游泳|划船)?[^0-9]{0,6}(\d+(?:\.\d+)?)\s*(km|公里|min|分钟|′|小时|h)/i);
-      if (cm) {
-        const kind = cm[1] ? cm[1].replace(/跑$/,'跑步').replace(/走$/,'走路').replace(/骑$/,'骑行') : '有氧';
-        return '有氧 · ' + kind + ' · ' + cm[2] + cm[3];
-      }
-      return '饮食 · 待估算热量';
-    },
-
-    // 下拉手势关闭
-    onSheetStart(e) {
-      const t = (e.touches && e.touches[0]) || null;
-      this._sy = t ? t.clientY : 0;
-      this._sdy = 0;
-    },
-
-    onSheetMove(e) {
-      const t = (e.touches && e.touches[0]) || null;
-      if (!t || !this._sy) return;
-      const dy = Math.max(0, t.clientY - this._sy);
-      if (dy > 6) this.setData({ sheetDy: dy });
-      this._sdy = dy;
-    },
-
-    onSheetEnd() {
-      const dy = this._sdy || 0;
-      this._sdy = 0;
-      this._sy = 0;
-      if (dy > 70) { this.closeNote(); return; }
-      this.setData({ sheetDy: 0 });
-    },
-
-    closeNote() {
-      if (this._prevTimer) { clearTimeout(this._prevTimer); this._prevTimer = null; }
-      this.setData({ noteOn: false, noteText: '', notePrev: '', sheetDy: 0, noteEnergy: 0, noteMood: 0 });
-    },
-
-    pickScore(e) {
-      const k = e.currentTarget.dataset.k;
-      const dv = e.currentTarget.dataset.v;
-      const v = Number(dv != null ? dv : (e.detail ? e.detail.value : 0));
-      this.setData({ [k]: v });
-    },
-
-    onSlide(e) {
-      const k = e.currentTarget.dataset.k;
-      this.setData({ [k]: Number(e.detail.value) });
-    },
-
-    // 快记面板里的拍照入口：先收面板，再进全屏相机（识别完直接出确认卡）
-    goCam() {
-      if (this._prevTimer) { clearTimeout(this._prevTimer); this._prevTimer = null; }
-      this.setData({ noteOn: false, noteText: '', notePrev: '', sheetDy: 0, noteEnergy: 0, noteMood: 0, menuOn: false });
-      setTimeout(() => { wx.navigateTo({ url: '/pages/cam/index' }); }, 60);
-    },
-
-    saveNote() {
-      const txt = (this.data.noteText || '').trim();
-      if (!txt) { wx.showToast({ title: '写一句吃了什么', icon: 'none' }); return; }
-      actions.addNote(txt, {});
-      this.setData({ noteOn: false, noteText: '', notePrev: '', sheetDy: 0, noteEnergy: 0, noteMood: 0 });
-      wx.showToast({ title: '已记录', icon: 'none' });
-      this.triggerEvent('noted', { text: txt });
-    }
   }
 });

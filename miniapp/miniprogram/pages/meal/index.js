@@ -390,5 +390,10 @@ Page({
     if (wasShot) wx.redirectTo({ url: '/pages/cam/index' });
   },
 
-  back() { wx.switchTab({ url: '/pages/home/index' }); }
+  // 饮食页不再是 tab：能返回就返回，直接打开时回记录页
+  back() {
+    const p = getCurrentPages ? getCurrentPages() : [];
+    if (p && p.length > 1) wx.navigateBack();
+    else wx.switchTab({ url: '/pages/log/index' });
+  }
 });

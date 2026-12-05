@@ -1,5 +1,6 @@
 <view class="orb-menu" wx:if="{{menuOn}}" style="left: {{menuLeft}}px; top: {{top}}px;">
-  <view class="mopt {{mode === 'focus' ? 'on' : ''}}" catchtap="pickFocus">专注</view>
+  <view class="mopt {{mode === 'focus' ? 'on' : ''}}" catchtap="pickFocus">练</view>
+  <view class="mopt {{mode === 'meal' ? 'on' : ''}}" catchtap="pickMeal">吃</view>
   <view class="mopt" catchtap="openLibrary">📚 找动作</view>
 </view>
 
@@ -19,34 +20,3 @@
     <text class="orb-badge" wx:if="{{mode === 'focus' && countText}}">{{countText}}</text>
   </movable-view>
 </movable-area>
-
-<view class="mask" wx:if="{{noteOn}}" catchtap="closeNote">
-  <view class="sheet" catchtap="noop" bindtouchstart="onSheetStart" bindtouchmove="onSheetMove" bindtouchend="onSheetEnd" style="transform: translateY({{sheetDy}}px);">
-    <view class="sheet-bar"></view>
-    <view class="sh-head">
-      <text class="sh-t">记饮食</text>
-      <text class="sh-x" catchtap="closeNote">✕</text>
-    </view>
-    <textarea
-      class="ta"
-      value="{{noteText}}"
-      bindinput="onNoteInput"
-      placeholder="午饭牛肉面一碗 / 跑步5公里 / 卧推 60 5×5"
-      auto-height
-      maxlength="500"
-      show-confirm-bar="{{false}}"
-      focus="{{noteOn}}"
-    />
-    <view class="ta-cam" catchtap="goCam">
-      <text class="tc-i">📷</text>
-      <text class="tc-t">拍照记饮食</text>
-      <text class="tc-s">AI 自动估算热量</text>
-      <text class="tc-a">›</text>
-    </view>
-    <view class="prev" wx:if="{{notePrev}}"><text class="prev-k">✦ 将被识别为</text><text class="prev-v">{{notePrev}}</text></view>
-    <view class="sh-btns">
-      <view class="sh-btn ghost" catchtap="closeNote">取消</view>
-      <view class="sh-btn" catchtap="saveNote">保存</view>
-    </view>
-  </view>
-</view>

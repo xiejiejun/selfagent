@@ -662,6 +662,9 @@ Page({
     this.openLibrary();
   },
 
+  // 拍饮食：饮食页是入口型功能，不再占 tab
+  coldMeal() { wx.navigateTo({ url: '/pages/meal/index' }); },
+
   coldLib() { this.openLibrary(); },
 
   // 今日动作的小圆点：点一下就记一组
@@ -696,7 +699,7 @@ Page({
     const ds = e.currentTarget.dataset;
     const go = ds.go;
     if (ds.act === 'part' && ds.part) { this.openSignalPart(ds.part, Number(ds.days) || 0); return; }
-    if (go === 'meal') wx.switchTab({ url: '/pages/meal/index' });
+    if (go === 'meal') wx.navigateTo({ url: '/pages/meal/index' });
     else if (go === 'train') wx.switchTab({ url: '/pages/train/index' });
     else if (go === 'agent') wx.switchTab({ url: '/pages/agent/index' });
     else if (go === 'plan') wx.navigateTo({ url: '/pages/plan/index' });
@@ -856,10 +859,7 @@ Page({
     wx.switchTab({ url: '/pages/train/index' });
   },
 
-  // 打开快记弹层（悬浮球）
-  openQuickNote() {
-    const c = this.selectComponent('#orb');
-    if (c && c.openNote) c.openNote();
-  }
+  // 悬浮球「吃」档：进饮食页
+  openQuickNote() { this.coldMeal(); }
 });
 
