@@ -65,9 +65,9 @@ function buildTimeline() {
         let protein = Number(x.protein) || 0;
         let fat = Number(x.fat) || 0;
         let carbs = Number(x.carbs) || 0;
-        // 1.0.94 之前的老记录没有宏量：按名字回查食物库 + 克数（缺克数按锚点补）现算，不写库
-        let noMacro = false;
-        if (!protein && !fat && !carbs) {
+        // 校验没过（待确认）的项不显示宏量；1.0.94 前的老人记录没有宏量 → 按名字回查食物库现算，不写库
+        let noMacro = x.macroOk === false;
+        if (!noMacro && !protein && !fat && !carbs) {
           const entry = nutrition.byName(x.name);
           if (entry) {
             if (!grams) grams = nutrition.gramsOfPortion(entry, x.portionType || 'fist');

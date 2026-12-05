@@ -256,31 +256,219 @@ function parseText(text) {
 
 // 份量 chips：少半份 / 标准 / 多一倍（按克数缩放，同步重算宏量）
 function rescale(item, factor) {
-  const entry = nutrition.byName(item.name);
   const curGrams = Number(item.grams) || 0;
   const curFactor = Number(item.factor) || 1;
-  const stdGrams = curGrams ? (curGrams / curFactor) : (entry ? nutrition.gramsOfPortion(entry, 'fist') : 100);
+  const stdGrams = curGrams ? (curGrams / curFactor) : 100;
   const grams = Math.round(stdGrams * factor);
   const label = factor === 0.5 ? '少半份' : (factor === 2 ? '多一倍' : '标准');
   const baseP = String(item.basePortion || item.portion || '1 份').replace(/\s*≈\s*\d+\s*g.*$/, '');
-  const macro = entry ? nutrition.macroOf(entry, grams) : null;
+  const m = macroAt(item.name, grams, item);
   return {
-    name: entry ? entry.name : item.name,
+    name: item.name,
     portion: (factor === 1 ? baseP : (label + ' · ' + baseP)) + ' ≈ ' + grams + 'g',
     grams,
-    kcal: macro ? macro.kcal : Math.round((Number(item.baseKcal) || Number(item.kcal) || 0) * factor),
-    protein: macro ? macro.protein : 0,
-    fat: macro ? macro.fat : 0,
-    carbs: macro ? macro.carbs : 0,
-    baseKcal: entry ? entry.kcal : (Number(item.baseKcal) || 0),
+    kcal: m.kcal,
+    protein: m.protein,
+    fat: m.fat,
+    carbs: m.carbs,
+    baseKcal: Math.round(Number(item.baseKcal) || (grams ? m.kcal * 100 / grams : 0)),
+    macroOk: true,
     factor,
     confidence: item.confidence
   };
 }
 
+/* ---------------- 营养一致性：模型出数 → 三道校验 → 缓存回写 ----------------
+   模型一次给出 {name, portion, grams, kcal, protein, fat, carbs, confidence}；
+   本地库/缓存只做两件事：同名同值（一致性）+ 校验基准（防幻觉），不再当白名单。
+------------------------------------------------------------------------- */
+
+const CACHE_KEY = 'selfagent_food_cache_v1';
+const CACHE_MAX = 400;
+
+function normName(s) {
+  return String(s || '').replace(/\s+/g, '').replace(/[（）()【】\[\]]/g, '').toLowerCase();
+}
+function r1(n) { return Math.round((Number(n) || 0) * 10) / 10; }
+
+function cacheAll() {
+  try { return wx.getStorageSync(CACHE_KEY) || {}; } catch (e) { return {}; }
+}
+
+// 缓存按「每 100g」存：同一种食物这次 80g、下次 200g，基准值只有一个
+function cachePut(name, per100) {
+  const k = normName(name);
+  if (!k || !per100 || !(per100.kcal > 0)) return;
+  try {
+    const all = cacheAll();
+    all[k] = {
+      n: String(name).slice(0, 20),
+      kcal: Math.round(per100.kcal),
+      p: r1(per100.protein),
+      f: r1(per100.fat),
+      c: r1(per100.carbs),
+      hits: ((all[k] && all[k].hits) || 0) + 1,
+      at: Date.now()
+    };
+    const keys = Object.keys(all);
+    if (keys.length > CACHE_MAX) {
+      keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0))
+        .slice(0, keys.length - CACHE_MAX).forEach(x => { delete all[x]; });
+    }
+    wx.setStorageSync(CACHE_KEY, all);
+  } catch (e) {}
+}
+
+// 基准值：本地库（精确命中）> 自动缓存。
+// 「红烧牛肉」这类带做法的菜不拿主料「牛肉」的基准去压，交给模型并按原名缓存。
+function refOf(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return null;
+  const entry = nutrition.byName(raw);
+  if (entry) {
+    const n = normName(raw), e = normName(entry.name);
+    const dish = n !== e && n.indexOf(e) >= 0 && (n.length - e.length) >= 2;
+    if (!dish) return { name: entry.name, kcal: entry.kcal, p: entry.p, f: entry.f, c: entry.c, from: 'db' };
+  }
+  const c = cacheAll()[normName(raw)];
+  if (c && c.kcal > 0) return { name: c.n || raw, kcal: c.kcal, p: c.p, f: c.f, c: c.c, from: 'cache' };
+  return null;
+}
+
+// 第一、二道：能量守恒 + 物理约束
+function checkNutrition(x) {
+  const g = Number(x.grams) || 0;
+  const k = Number(x.kcal) || 0;
+  const p = Number(x.protein) || 0;
+  const f = Number(x.fat) || 0;
+  const c = Number(x.carbs) || 0;
+  if (!(g > 0)) return { ok: false, why: '没给克数' };
+  if (!(k > 0)) return { ok: false, why: '没给热量' };
+  if (p < 0 || f < 0 || c < 0) return { ok: false, why: '宏量出现负数' };
+  const per100 = k * 100 / g;
+  if (per100 > 900) return { ok: false, why: '每100g ' + Math.round(per100) + ' kcal，超出 0-900' };
+  if (p + f + c > g + 0.5) return { ok: false, why: '蛋白+脂肪+碳水 ' + r1(p + f + c) + 'g 超过总克数 ' + Math.round(g) + 'g' };
+  const calc = 4 * p + 9 * f + 4 * c;
+  const dev = Math.abs(calc - k) / k;
+  if (dev > 0.15) return { ok: false, why: '4P+9F+4C=' + Math.round(calc) + ' 与 ' + Math.round(k) + ' kcal 差 ' + Math.round(dev * 100) + '%' };
+  return { ok: true, per100 };
+}
+
+function macroFromRef(ref, grams) {
+  const g = Math.max(1, Math.round(Number(grams) || 0));
+  return {
+    grams: g,
+    kcal: Math.round(ref.kcal * g / 100),
+    protein: r1(ref.p * g / 100),
+    fat: r1(ref.f * g / 100),
+    carbs: r1(ref.c * g / 100)
+  };
+}
+
+// 无基准时按条目自身每 100g 值缩放（用于改克数 / 改份量）
+function macroAt(name, grams, fallback) {
+  const g = Math.max(1, Math.round(Number(grams) || 0));
+  const ref = refOf(name);
+  if (ref) return macroFromRef(ref, g);
+  const oldG = Number(fallback && fallback.grams) || 0;
+  const oldK = Number(fallback && fallback.kcal) || 0;
+  if (oldG > 0 && oldK > 0) {
+    const ratio = g / oldG;
+    return {
+      grams: g,
+      kcal: Math.round(oldK * ratio),
+      protein: r1((Number(fallback.protein) || 0) * ratio),
+      fat: r1((Number(fallback.fat) || 0) * ratio),
+      carbs: r1((Number(fallback.carbs) || 0) * ratio)
+    };
+  }
+  return { grams: g, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+}
+
+// 一条模型结果 → 条目：校验 → 定基准 → 算这一份的宏量
+function resolveItem(row, idx, opts) {
+  const raw = String((row && row.name) || '').slice(0, 20).trim();
+  if (!raw) return null;
+  const conf = (row && row.confidence != null) ? Math.max(0, Math.min(1, Number(row.confidence))) : 0.7;
+  const ref = refOf(raw);
+  const name = (ref && ref.from === 'db') ? ref.name : raw;
+  const portionType = String((row && row.portionType) || '').toLowerCase();
+  let grams = Math.round(Number(row && row.grams) || 0);
+  if (!(grams > 0)) {
+    const entry = nutrition.byName(raw);
+    grams = entry ? nutrition.gramsOfPortion(entry, portionType || 'fist') : 100;
+  }
+  grams = Math.min(2000, Math.max(1, grams));
+  const model = {
+    grams,
+    kcal: Math.round(Number(row && row.kcal) || 0),
+    protein: r1(row && row.protein),
+    fat: r1(row && row.fat),
+    carbs: r1(row && row.carbs)
+  };
+  const check = checkNutrition(model);
+  const item = {
+    k: ((opts && opts.prefix) || 'f') + idx + '_' + name,
+    name,
+    grams,
+    basePortion: String((row && row.portion) || '').slice(0, 14),
+    portionType,
+    confidence: conf,
+    note: String((row && row.note) || '').slice(0, 40),
+    chips: false,
+    macroOk: true,
+    needFix: false
+  };
+  // 三道里前两道没过 → 待确认：热量照示但标黄，宏量不展示，等模型重算一次
+  if (!check.ok) {
+    item.low = true;
+    item.est = false;
+    item.macroOk = false;
+    item.needFix = true;
+    item.fix = Object.assign({ idx: idx, why: check.why, name: raw }, model);
+    item.kcal = model.kcal;
+    item.protein = 0; item.fat = 0; item.carbs = 0;
+    item.baseKcal = 0;
+    item.factor = 1;
+    item.portion = (item.basePortion ? item.basePortion + ' ≈ ' : '') + grams + 'g';
+    item.range = '';
+    item.confText = '待确认';
+    return item;
+  }
+  const p100 = {
+    kcal: model.kcal * 100 / grams,
+    protein: model.protein * 100 / grams,
+    fat: model.fat * 100 / grams,
+    carbs: model.carbs * 100 / grams
+  };
+  let per100 = p100;
+  let dev = 0;
+  if (ref) {
+    // 第三道：与库/缓存比，偏差 >40% 标「估算」，数值以库为准
+    dev = Math.abs(p100.kcal - ref.kcal) / Math.max(1, ref.kcal);
+    per100 = { kcal: ref.kcal, protein: ref.p, fat: ref.f, carbs: ref.c };
+  } else {
+    cachePut(raw, p100); // 新食物：校验通过即回写缓存，下次同名秒出
+  }
+  item.kcal = Math.round(per100.kcal * grams / 100);
+  item.protein = r1(per100.protein * grams / 100);
+  item.fat = r1(per100.fat * grams / 100);
+  item.carbs = r1(per100.carbs * grams / 100);
+  item.baseKcal = Math.round(per100.kcal);
+  item.factor = 1;
+  item.low = conf < 0.6;
+  item.est = !item.low && (conf < 0.85 || dev > 0.4);
+  item.range = item.low ? (Math.round(grams * 0.8) + '~' + Math.round(grams * 1.4) + 'g') : '';
+  item.portion = (item.basePortion || '1 份') + ' ≈ ' + grams + 'g';
+  item.ref = ref ? ref.from : '';
+  item.devPct = Math.round(dev * 100);
+  item.confText = '';
+  return item;
+}
+
 function totalOf(items) { return (items || []).reduce((a, x) => a + (Number(x.kcal) || 0), 0); }
 
-/* ---------------- 本地库没收录时，让 AI 按克重/份量补热量 ---------------- */
+/* ---------------- 本地库没收录时，让 AI 按克重/份量补全量营养 ---------------- */
 
 // 待 AI 估的条目：{k, name, grams, portion}
 function estimateMessages(list) {
@@ -289,14 +477,15 @@ function estimateMessages(list) {
     return i + ') ' + (x.name || '') + (g ? (' ' + g + ' g') : (' ' + (x.portion || '')));
   }).join('\n');
   const prompt = [
-    '你在给饮食记录补热量。按中国常见食物成分表估算，只输出 JSON 数组，不要解释、不要代码块：',
-    '[{"i":0,"name":"金针菇","grams":80,"per100":32,"kcal":26,"portion":"80 g","confidence":0.85}]',
+    '你在给饮食记录补营养。按中国常见食物成分表估算，只输出 JSON 数组，不要解释、不要代码块：',
+    '[{"i":0,"name":"金针菇","grams":80,"kcal":26,"protein":2.2,"fat":0.3,"carbs":5,"portion":"80 g","confidence":0.85}]',
     '规则：',
-    '1. 有克重就按克重算：kcal = per100 × 克数 / 100，四舍五入成整数；per100 写这种食物每 100g 的热量。',
-    '2. 没有克重时按常见一份估，portion 写清份量（如"1 份(约150g)"），grams 可以留 0。',
-    '3. 品种不明的菜（如"炒青菜"）按普通做法算，油多的菜适当加 30-60 kcal。',
-    '4. confidence 0-1：确定给 0.85 以上，拿不准给 0.5-0.7。',
-    '5. 条数必须与输入一致，i 就是下面的序号。',
+    '1. 有克重就按克重算；没克重按常见一份估，grams 给估出来的克数，portion 写清份量（如"1 份(约150g)"）。',
+    '2. kcal 是这一份的总热量，protein/fat/carbs 是这一份的克数（不是每100g）。',
+    '3. 必须自洽：4×蛋白 + 9×脂肪 + 4×碳水 ≈ kcal，偏差不超过 15%；蛋白+脂肪+碳水 不能超过 grams；每100g 热量 0-900 kcal。',
+    '4. 品种不明的菜按普通做法算，油多的菜算上烹调用油。',
+    '5. confidence 0-1：确定给 0.85 以上，拿不准给 0.5-0.7。',
+    '6. 条数必须与输入一致，i 就是下面的序号。',
     '待估的食物：',
     lines
   ].join('\n');
@@ -313,40 +502,43 @@ function applyEstimate(items, list, rows) {
     const src = (list || [])[li];
     if (!src || at[src.k] == null) return;
     const idx = at[src.k];
-    const kcal = Math.max(0, Math.round(Number(r.kcal) || 0));
-    if (!kcal) return; // 0 kcal 视为没估出来，保持待确认
-    const g = Number(r.grams) || Number(next[idx].grams) || 0;
-    const per100 = Math.max(1, Math.round(Number(r.per100) || (g ? kcal * 100 / g : kcal)));
-    next[idx].kcal = kcal;
-    next[idx].baseKcal = per100;
-    next[idx].factor = 1;
-    next[idx].portion = String(r.portion || next[idx].portion || '1 份').slice(0, 14);
-    next[idx].confidence = Math.min(1, Math.max(0.5, Number(r.confidence) || 0.7));
-    next[idx].low = false;
-    next[idx].ai = true;
-    next[idx].needAi = false;
-    next[idx].confText = 'AI 估算';
-    next[idx].protein = Number(next[idx].protein) || 0;
-    next[idx].fat = Number(next[idx].fat) || 0;
-    next[idx].carbs = Number(next[idx].carbs) || 0;
+    const old = next[idx];
+    const row = {
+      name: r.name || old.name,
+      portion: r.portion || old.basePortion || old.portion,
+      grams: Number(r.grams) || Number(old.grams) || 0,
+      kcal: r.kcal,
+      protein: r.protein,
+      fat: r.fat,
+      carbs: r.carbs,
+      confidence: Math.max(0.5, Number(r.confidence) || 0.7)
+    };
+    const got = resolveItem(row, 0);
+    if (!got) return;
+    got.k = old.k;
+    got.chips = old.chips || false;
+    if (old.factor && old.factor !== 1 && got.macroOk) got.factor = old.factor;
+    next[idx] = got;
   });
   return next;
 }
 
-// 拍照识别 prompt：模型只输出「是什么 + 多大一份 + 多大把握」，克数/宏量系统换算
+// 拍照识别 prompt：模型一次给全量（名+份量+克数+热量+三大宏量+置信度），本地只做校验
 function visionMessages(url, habitHint) {
   const prompt = [
-    '你在看一张饮食照片，只做两件事：认出每种食物，并估它有多大一份。不要猜热量，也不要猜克数。',
+    '你在看一张饮食照片。对每种看得见的食物，一次给出：是什么、多大一份、多少克、多少热量、三大宏量。',
     '只输出 JSON，不要解释、不要代码块：',
-    '{"isFood":true,"meal":"午餐","items":[{"name":"鸡胸肉","portion":"一掌心","portionType":"hand","confidence":0.92,"note":""}],"note":"份量按通用参照估算"}',
+    '{"isFood":true,"meal":"午餐","items":[{"name":"鸡胸肉","portion":"一掌心","grams":100,"kcal":165,"protein":31,"fat":3.6,"carbs":0,"confidence":0.9,"note":""}],"note":""}',
     '规则：',
     '1. 逐个列出看得见的食物，主料、配菜、肉、调味料都算独立一项，最多 8 样；不要写复合名（别写「牛肉面」，拆成「面条」「牛肉」「红油辣子」）。一大盘混拼盘拿不准的在 note 里写「混盘建议拆图」。',
     '2. name 用食物通用名；带做法的菜可以写做法（如「红烧牛肉」），但肉和主食要分开列，不要并成一个菜名。',
-    '3. portion 只能从这几个通用参照里选最接近的一个：一拳 / 一掌心 / 一碗 / 一碟 / 一汤匙 / 一枚鸡蛋大小；portionType 对应写 fist / hand / bowl / plate / spoon / egg。调味料（油、辣椒、芝麻、香菜、葱花）用 spoon 或 egg。',
-    '4. 不要输出 kcal、克数、蛋白质等任何数值，这些由系统换算。',
-    '5. confidence 是 0-1 的小数，表示「认没认对 + 份量拿不拿得准」的把握；看不清、被遮挡、混在一起就给 0.3-0.6，并在 note 里说明。',
-    '6. 画面不是食物 → {"isFood":false}。',
-    habitHint ? ('7. 这个用户以前修正过的份量习惯：' + habitHint + '。') : ''
+    '3. grams 是这一份的可食部分克数，按参照估：一拳≈150g、一掌心≈100g、一碗≈200g、一碟≈150g、一汤匙≈10g、一枚鸡蛋≈50g；portion 写你用的参照，portionType 对应写 fist/hand/bowl/plate/spoon/egg。',
+    '4. kcal 是这一份的总热量，protein/fat/carbs 是这一份的克数（不是每100g）。',
+    '5. 必须自洽：4×蛋白 + 9×脂肪 + 4×碳水 ≈ kcal，偏差不超过 15%；蛋白+脂肪+碳水 不能超过 grams；每100g 热量在 0-900 kcal。',
+    '6. 按中国常见食物成分表和常见做法估，油多的菜算上烹调用油；数值宁可保守，不要为了凑数改宏量。',
+    '7. confidence 是 0-1：认对且份量清楚给 0.85 以上，拿不准给 0.5-0.7，看不清给 0.3-0.5 并在 note 说明。',
+    '8. 画面不是食物 → {"isFood":false}。',
+    habitHint ? ('9. 这个用户以前修正过的份量习惯：' + habitHint + '。') : ''
   ].filter(Boolean).join('\n');
   return [{
     role: 'user',
@@ -354,68 +546,85 @@ function visionMessages(url, habitHint) {
   }];
 }
 
-// 视觉识别结果 → 条目：锚点换克数 → 食物库换宏量；置信度分三层
 function visionItems(j) {
   const rows = (j && j.items) || [];
   const items = [];
   rows.slice(0, 8).forEach((it, idx) => {
-    const raw = String((it && it.name) || '').slice(0, 20);
-    if (!raw) return;
-    const entry = nutrition.byName(raw);
-    const name = entry ? entry.name : raw;
-    const portionType = String((it && it.portionType) || 'fist').toLowerCase();
-    const conf = it && it.confidence != null ? Math.max(0, Math.min(1, Number(it.confidence))) : 0.7;
-    const grams = entry ? nutrition.gramsOfPortion(entry, portionType) : 100;
-    const macro = entry ? nutrition.macroOf(entry, grams) : { grams, protein: 0, fat: 0, carbs: 0, kcal: 0 };
-    const portion = String((it && it.portion) || nutrition.ANCHOR_CN[portionType] || '一份').slice(0, 14) + ' ≈ ' + macro.grams + 'g';
-    items.push({
-      k: 'f' + idx + '_' + name,
-      name,
-      portion,
-      portionType,
-      grams: macro.grams,
-      range: conf < 0.6 ? (Math.round(macro.grams * 0.8) + '~' + Math.round(macro.grams * 1.4) + 'g') : '',
-      kcal: macro.kcal,
-      protein: macro.protein,
-      fat: macro.fat,
-      carbs: macro.carbs,
-      baseKcal: entry ? entry.kcal : 0,
-      basePortion: portion,
-      factor: 1,
-      confidence: conf,
-      low: conf < 0.6 || !entry,
-      est: entry && conf >= 0.6 && conf < 0.85,
-      needAi: !entry,
-      note: String((it && it.note) || '').slice(0, 40),
-      chips: false
-    });
+    const got = resolveItem(it, idx);
+    if (got) items.push(got);
   });
   return items;
 }
 
-// 给已解析的文字条目补克数/宏量（按 name 查库，没克数就按 kcal 反推）
-// 入库后 kcal/宏量统一走 nutrition 口径，文字、拍照、编辑三处一致
+// 校验没过的项：让模型自我修正一次
+function fixMessages(items) {
+  const bad = (items || []).filter(x => x.needFix && x.fix);
+  const lines = bad.map((x, i) => (i + 1) + ') ' + x.fix.name + '，' + x.fix.grams + 'g，kcal ' + x.fix.kcal +
+    '，蛋白 ' + x.fix.protein + 'g，脂肪 ' + x.fix.fat + 'g，碳水 ' + x.fix.carbs + 'g —— ' + x.fix.why).join('\n');
+  const prompt = [
+    '你刚才这几项营养数据自相矛盾，请重算。只输出 JSON 数组，不要解释、不要代码块：',
+    '[{"i":0,"name":"鸡胸肉","grams":100,"kcal":165,"protein":31,"fat":3.6,"carbs":0,"confidence":0.8}]',
+    '要求：i 用下面的序号；kcal 是这一份总热量，蛋白/脂肪/碳水是这一份的克数；必须满足 4×蛋白+9×脂肪+4×碳水 与 kcal 偏差 ≤15%，蛋白+脂肪+碳水 ≤ grams，每100g 热量 0-900 kcal。',
+    '只改数值，名字和克数尽量沿用；实在拿不准就把 confidence 给 0.5 以下。',
+    '不通过的项：',
+    lines
+  ].join('\n');
+  return [{ role: 'user', content: prompt }];
+}
+
+function applyFix(items, rows) {
+  const next = (items || []).map(x => Object.assign({}, x));
+  const badIdx = [];
+  next.forEach((x, i) => { if (x && x.needFix) badIdx.push(i); });
+  (rows || []).forEach(r => {
+    const bi = Number(r && r.i);
+    const idx = badIdx[bi];
+    if (idx == null) return;
+    const old = next[idx];
+    const got = resolveItem({
+      name: r.name || old.name,
+      portion: old.basePortion || old.portion,
+      grams: Number(r.grams) || old.grams,
+      kcal: r.kcal,
+      protein: r.protein,
+      fat: r.fat,
+      carbs: r.carbs,
+      confidence: Number(r.confidence) || 0.7
+    }, 0);
+    if (!got) return;
+    got.k = old.k;
+    got.chips = old.chips || false;
+    next[idx] = got;
+  });
+  return next;
+}
+
+// 给已解析的文字条目补克数/宏量（库或缓存命中；都没有再交给 AI）
 function enrichItems(items) {
   return (items || []).map(x => {
     if (!x || !x.name) return x;
     const next = Object.assign({}, x);
-    const entry = nutrition.byName(next.name);
-    if (!entry) { next.needAi = true; return next; }
+    const ref = refOf(next.name);
+    if (!ref) { next.needAi = true; return next; }
     let grams = Number(next.grams) || 0;
-    const kcal = Number(next.kcal) || 0;
-    if (!grams && entry.kcal && kcal) grams = Math.round(kcal / entry.kcal * 100);
-    if (!grams) grams = 100;
-    const macro = nutrition.macroOf(entry, grams);
-    next.name = entry.name;
-    next.grams = macro.grams;
-    next.kcal = macro.kcal;
-    next.protein = macro.protein;
-    next.fat = macro.fat;
-    next.carbs = macro.carbs;
-    next.baseKcal = entry.kcal;
+    if (!grams && next.kcal && ref.kcal) grams = Math.round(next.kcal / ref.kcal * 100);
+    if (!grams) {
+      const e = nutrition.byName(next.name);
+      grams = e ? nutrition.gramsOfPortion(e, 'fist') : 100;
+    }
+    const m = macroFromRef(ref, grams);
+    if (ref.from === 'db') next.name = ref.name;
+    next.grams = m.grams;
+    next.kcal = m.kcal;
+    next.protein = m.protein;
+    next.fat = m.fat;
+    next.carbs = m.carbs;
+    next.baseKcal = Math.round(ref.kcal);
+    next.macroOk = true;
     next.needAi = false;
+    next.ref = ref.from;
     if (next.confidence != null && Number(next.confidence) < 0.6) {
-      next.range = Math.round(macro.grams * 0.8) + '~' + Math.round(macro.grams * 1.4) + 'g';
+      next.range = Math.round(m.grams * 0.8) + '~' + Math.round(m.grams * 1.4) + 'g';
     }
     return next;
   });
@@ -505,5 +714,6 @@ function trend(logs, days, train) {
 module.exports = {
   LIB, byName, parseText, rescale, totalOf, visionMessages, visionItems, enrichItems, macroTotal,
   estimateMessages, applyEstimate, per100Of, gramsOf,
+  checkNutrition, refOf, macroAt, cachePut, fixMessages, applyFix,
   remember, habitHint, recordCalibration, mealLogs, kcalOfDay, trend, round
 };

@@ -117,7 +117,7 @@
             <view class="rr">
               <text class="rk">{{it.kcal}}</text>
               <text class="ru">kcal</text>
-              <text class="rpf">P{{it.protein}}·F{{it.fat}}·C{{it.carbs}}</text>
+              <text class="rpf" wx:if="{{it.macroOk !== false}}">P{{it.protein}}·F{{it.fat}}·C{{it.carbs}}</text>
             </view>
             <text class="rx" data-i="{{i}}" catchtap="delItem">✕</text>
           </view>
@@ -152,7 +152,7 @@
         <text class="cdots">{{conf}}</text>
         <text class="ctx">置信度{{lowConf ? ' · 标黄的项确认一下' : (hasEst ? ' · 淡黄的按估算值' : '')}}</text>
       </view>
-      <text class="cnote">份量按通用参照估算，克数与宏量由本地食物库换算；误差 ±20-40% 属正常，看趋势就够</text>
+      <text class="cnote">AI 一次给出克数与宏量，本地做能量守恒和库值校验；校验不过的标「待确认」，熟食物会记住同名的值</text>
       <text class="c-src">数据来源：AI 估算，仅供参考</text>
 
       <text class="c-corr" bindtap="hintEdit" wx:if="{{editIdx < 0}}">份量或克数不准？点上面任一项改一下</text>

@@ -1,5 +1,4 @@
 const food = require('../../libs/food');
-const nutrition = require('../../libs/nutrition');
 const actions = require('../../libs/actions');
 const store = require('../../libs/store/index');
 const ai = require('../../libs/ai');
@@ -189,13 +188,29 @@ Page({
       return;
     }
     this._modelOut = j;
+    // 三道校验没过 → 让模型自我修正一次，仍不过就留「待确认」
+    if (items.some(x => x.needFix)) {
+      this.setData({ busy: true, hint: '数值对不上，让 AI 复核…' });
+      ai.ask({ messages: food.fixMessages(items), max_tokens: 800, temperature: 0.1 })
+        .then(res => {
+          const rows = (res && res.ok) ? extractArr(res.text) : null;
+          const next = rows && rows.length ? food.applyFix(items, rows) : items;
+          this.render(next, j, cached, true);
+        })
+        .catch(() => this.render(items, j, cached, false));
+      return;
+    }
+    this.render(items, j, cached, false);
+  },
+
+  render(items, j, cached, fixed) {
     const conf = this.confOf(items);
     const m = food.macroTotal(items);
     this.setData({
       busy: false,
       hint: '',
       err: '',
-      tip: cached ? '同一张照片用过缓存，没重复请求' : '',
+      tip: cached ? '同一张照片用过缓存，没重复请求' : (fixed ? '有两项数值对不上，已让 AI 复核一次' : ''),
       items,
       lowConf: items.some(x => x.low),
       hasEst: items.some(x => x.est),
@@ -207,8 +222,6 @@ Page({
       meal: String(j.meal || '').slice(0, 6) || this.data.meal,
       editIdx: -1
     });
-    // 识别出的名字不在本地库 → 交给 AI 按克重补热量（复用文字兜底链路）
-    if (items.some(x => x.needAi)) this.fillByAI();
   },
 
   confOf(items) {
@@ -288,8 +301,7 @@ Page({
     const it = items[i];
     if (i < 0 || !it) return;
     const g = Math.max(1, Math.round(Number(this.data.gramText) || 0));
-    const entry = nutrition.byName(it.name);
-    const macro = entry ? nutrition.macroOf(entry, g) : { grams: g, kcal: Math.round((Number(it.baseKcal) || 0) * g / 100), protein: 0, fat: 0, carbs: 0 };
+    const macro = food.macroAt(it.name, g, it);
     const baseP = String(it.basePortion || it.portion || '1 份').replace(/\s*≈\s*\d+\s*g.*$/, '');
     items[i] = Object.assign({}, it, {
       grams: macro.grams,
@@ -300,6 +312,7 @@ Page({
       portion: baseP + ' ≈ ' + macro.grams + 'g',
       low: false,
       est: false,
+      macroOk: true,
       chips: true
     });
     food.remember(items[i].name, items[i].portion);
@@ -328,6 +341,8 @@ Page({
       k: 'a' + Date.now() + '_' + i,
       low: !!x.needAi,
       est: false,
+      macroOk: !x.needAi,
+      macroOk: !x.needAi,
       confText: x.needAi ? '待确认' : (x.byWeight ? '按克重' : ''),
       chips: false
     }));
@@ -342,7 +357,7 @@ Page({
     const items = this.data.items || [];
     const need = items.filter(x => x.needAi).map(x => ({ k: x.k, name: x.name, grams: x.grams || 0, portion: x.portion || '' }));
     if (!need.length) return;
-    this.setData({ textBusy: true, busy: true, hint: 'AI 估算热量…' });
+    this.setData({ textBusy: true, busy: true, hint: 'AI 估算营养…' });
     ai.ask({ messages: food.estimateMessages(need), max_tokens: 500, temperature: 0.1 })
       .then(res => {
         if (!res || !res.ok) {
@@ -384,6 +399,7 @@ Page({
       k: 't' + Date.now() + '_' + i,
       low: !!x.needAi,
       est: false,
+      macroOk: !x.needAi,
       confText: x.needAi ? '待确认' : (x.byWeight ? '按克重' : ''),
       chips: false
     }));
@@ -424,7 +440,8 @@ Page({
         name: x.name, portion: x.portion, grams: x.grams, kcal: x.kcal,
         protein: x.protein, fat: x.fat, carbs: x.carbs,
         baseKcal: x.baseKcal, basePortion: x.basePortion, factor: x.factor,
-        portionType: x.portionType, confidence: x.confidence
+        portionType: x.portionType, confidence: x.confidence,
+        macroOk: x.macroOk !== false
       })),
       confidence: Math.round(avg * 100) / 100,
       image,
