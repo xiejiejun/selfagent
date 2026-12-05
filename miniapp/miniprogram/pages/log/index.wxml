@@ -10,7 +10,7 @@
       <view class="qrow">
         <textarea
           class="qarea"
-          placeholder="今天怎么样？训练感受、体重、睡眠、状态都能记"
+          placeholder="今天练了啥、吃了啥，随手记一句"
           value="{{quickText}}"
           bindinput="onQuickInput"
           maxlength="600"
@@ -22,62 +22,9 @@
           <text class="cam-t">拍照</text>
         </view>
       </view>
-      <view class="hintrow" wx:if="{{infer && !todayCount}}">
-        <text class="infer" bindtap="applyInfer">识别为 {{infer.key === 'work' ? '工作' : infer.key === 'fit' ? '健身' : '生活习惯'}}{{infer.tags.length ? ' · ' + infer.tags.join(' / ') : ''}} · 采用</text>
-      </view>
       <view class="hintrow" wx:if="{{parseHint}}">
         <text class="infer fit" bindtap="convertTrain">这句像训练：{{parseHint.name}} {{parseHint.sets}}×{{parseHint.reps}}{{parseHint.weight ? ' ' + parseHint.weight + 'kg' : ''}} · 转成训练 ›</text>
       </view>
-
-      <view class="more" wx:if="{{!moreOpen}}" bindtap="toggleMore">
-        <text class="more-t">＋ 补充</text>
-        <text class="more-s">{{moreSum}}</text>
-      </view>
-      <view class="more-x" wx:else bindtap="toggleMore">收起补充 ⌃</view>
-
-      <block wx:if="{{moreOpen}}">
-        <view class="trow">
-          <text class="tl">类型</text>
-          <scroll-view class="tchips" scroll-x="true" enhanced="true" show-scrollbar="false">
-            <text class="chip {{typeKey === item.key ? 'on' : ''}}" wx:for="{{types}}" wx:key="key" data-k="{{item.key}}" bindtap="pickType">{{typeKey === item.key ? '✓ ' : ''}}{{item.label}}</text>
-          </scroll-view>
-        </view>
-
-        <view class="trow">
-          <text class="tl">标签</text>
-          <scroll-view class="tchips" scroll-x="true" enhanced="true" show-scrollbar="false">
-            <text class="chip sm {{pickedTags.indexOf(item) >= 0 ? 'on' : ''}}" wx:for="{{typeTags}}" wx:key="*this" data-tag="{{item}}" bindtap="toggleTag">{{pickedTags.indexOf(item) >= 0 ? '✓ ' : ''}}{{item}}</text>
-            <text class="chip sm none" bindtap="goSetting">{{typeTags.length ? '＋ 管理' : '去设置里加标签'}}</text>
-          </scroll-view>
-        </view>
-
-        <view class="score-row {{quickEnergy ? '' : 'idle'}}">
-          <view class="score-top">
-            <text class="score-l">精力{{quickEnergy ? ' · ' + energyLabels[quickEnergy - 1] : ''}}</text>
-            <view class="score-vw">
-              <text class="score-num {{quickEnergy ? 'on' : ''}}">{{quickEnergy || '—'}}</text>
-              <text class="score-u">/5</text>
-              <text class="score-w {{quickEnergy ? 'on' : ''}}">{{quickEnergy ? energyLabels[quickEnergy - 1] : '点一档'}}</text>
-            </view>
-          </view>
-          <view class="score-lab">
-            <view class="sl-i {{quickEnergy === index + 1 ? 'on' : ''}}" wx:for="{{energyLabels}}" wx:key="*this" data-k="quickEnergy" data-v="{{index + 1}}" bindtap="pickScore">{{quickEnergy === index + 1 ? '✓ ' : ''}}{{item}}</view>
-          </view>
-        </view>
-        <view class="score-row {{quickMood ? '' : 'idle'}}">
-          <view class="score-top">
-            <text class="score-l">情绪{{quickMood ? ' · ' + moodLabels[quickMood - 1] : ''}}</text>
-            <view class="score-vw">
-              <text class="score-num m {{quickMood ? 'on' : ''}}">{{quickMood || '—'}}</text>
-              <text class="score-u">/5</text>
-              <text class="score-w m {{quickMood ? 'on' : ''}}">{{quickMood ? moodLabels[quickMood - 1] : '点一档'}}</text>
-            </view>
-          </view>
-          <view class="score-lab">
-            <view class="sl-i m {{quickMood === index + 1 ? 'on' : ''}}" wx:for="{{moodLabels}}" wx:key="*this" data-k="quickMood" data-v="{{index + 1}}" bindtap="pickScore">{{quickMood === index + 1 ? '✓ ' : ''}}{{item}}</view>
-          </view>
-        </view>
-      </block>
 
       <view class="qfoot">
         <view class="qleft">

@@ -3,6 +3,18 @@
 版本号与体验版上传号对应；日期为北京时间。
 从 1.0.92 起，版本号与更新梗概同时写进小程序「我的 → 关于 → 更新记录」，来源是 `miniprogram/libs/release.js`。
 
+## 1.0.96 · 2026-12-05
+
+**记录页快记框精简：清掉 1.0.92 漏删的旧状态 UI**
+
+- 现象：真机记录页快记框展开「＋ 补充」后，还残留 类型（工作/健身/生活习惯）、标签 chips、精力五档、情绪五档 —— 这些是 1.0.92「砍个人状态记录」时因记录页暂时退出 tabBar 而漏改的部分，1.0.93/1.0.94 记录回归后旧 UI 一起回来了。
+- 改法：
+  - `pages/log/index.wxml`：删「＋ 补充 / 收起补充」折叠按钮及展开面板（类型/标签/精力/情绪），删「识别为 xx 类型」自动归类提示；placeholder 改为「今天练了啥、吃了啥，随手记一句」。
+  - `pages/log/index.js`：删 `types/typeKey/typeTags/pickedTags/typePicked/quickEnergy/quickMood/moreOpen/moreSum/infer` 等字段，及 `toggleMore/pickType/toggleTag/applyInfer/pickScore/onScoreSlide/inferOf/fallbackText` 方法；`saveQuick/convertTrain` 落库只带正文与日期，不再写 score/mood/tags/type；保存门槛只看正文。
+  - `pages/log/index.wxss`：清理类型/标签/精力/情绪五档及「＋ 补充」按钮的死样式。
+- 保留：训练转写（「这句像训练 · 转成训练」）、「记到昨天」「载入示例」「拍照」；时间线对历史记录仍照常显示其精力/情绪/标签（数据不删）。
+- 验证：`pages/log/index.js` `node --check` 通过；WXML/WXSS 相关字段与样式无残留引用。
+
 ## 1.0.95 · 2026-12-05
 
 **修复：饮食识别只认主料，漏掉配菜/肉/调味料**

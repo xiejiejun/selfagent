@@ -12,38 +12,6 @@ const sanity = require('../../libs/sanity');
 
 let openMap = {};
 
-const INFER_KW = {
-  work: ['加班', '代码', '开会', '会议', '需求', '汇报', '项目', '文档', '上线', 'bug', '方案', '评审', '客户', '甲方', 'debug'],
-  fit: ['跑步', '跑了', '公里', '深蹲', '卧推', '硬拉', '引体', '练了', '练完', '游泳', '瑜伽', '骑行', '打球', '撸铁', '举铁', '有氧', '锻炼', '健身', 'km'],
-  life: ['睡了', '没睡好', '熬夜', '熬到', '失眠', '起床', '起不来', '早餐', '午餐', '午饭', '晚饭', '刷手机', '焦虑', '累', '烦躁', '情绪', '作息', '喝水', '散步']
-};
-const TAG_HINT = [
-  { tag: '跑步', re: /跑|公里|km/i }, { tag: '力量', re: /深蹲|卧推|硬拉|引体|撸铁|举铁/ },
-  { tag: '瑜伽', re: /瑜伽/ }, { tag: '游泳', re: /游泳/ },
-  { tag: '加班', re: /加班/ }, { tag: '代码', re: /代码|bug|debug|写代码/ },
-  { tag: '会议', re: /开会|会议/ }, { tag: '需求', re: /需求|方案|评审/ },
-  { tag: '作息', re: /睡|起床|起不来|熬夜|熬到|失眠/ }, { tag: '饮食', re: /早餐|午饭|晚饭|吃/ },
-  { tag: '情绪', re: /焦虑|烦躁|压力|情绪/ }
-];
-
-function inferOf(text) {
-  const t = (' ' + (text || '') + ' ').toLowerCase();
-  if (!t.trim()) return null;
-  let best = { key: (settings.types()[0] || {}).key, sc: 0, tags: [] };
-  settings.types().forEach(ty => {
-    let sc = 0;
-    const hit = [];
-    (ty.tags || []).forEach(tag => { if (tag && t.indexOf(String(tag).toLowerCase()) >= 0) { sc += 2; hit.push(tag); } });
-    if (t.indexOf(String(ty.label || '').toLowerCase()) >= 0) sc += 3;
-    (INFER_KW[ty.key] || []).forEach(w => { if (t.indexOf(w) >= 0) sc += 3; });
-    if (sc > best.sc) best = { key: ty.key, sc, tags: hit.slice(0, 2) };
-  });
-  const hint = TAG_HINT.filter(h => h.re.test(text) && (settings.tagsOf(best.key) || []).indexOf(h.tag) >= 0).map(h => h.tag);
-  if (hint.length) best.tags = hint.slice(0, 2);
-  if (!best.sc) return null;
-  return best;
-}
-
 function buildTimeline() {
   const logs = (store.getLogs() || []).slice();
   logs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
@@ -139,25 +107,15 @@ Page({
     tab: 'log',
     groups: [],
     quickText: '',
-    quickEnergy: 0,
-    quickMood: 0,
     editorVisible: false,
     payload: null,
     mealEdit: null,
     mealEditAdd: '',
     editMeals: ['早餐', '午餐', '晚餐', '加餐'],
     todayCount: 0,
-    types: [],
-    typeKey: '',
-    typeTags: [],
-    pickedTags: [],
-    typePicked: false,
     saveOn: false,
-    moreOpen: false,
-    moreSum: '精力 / 情绪 / 标签',
     scrollDim: false,
     yesterday: false,
-    infer: null,
     parseHint: null,
     stats: null,
     mealTrend: null,
@@ -165,9 +123,7 @@ Page({
     todayKcal: 0,
     range: 30,
     cStart: '',
-    cEnd: '',
-    energyLabels: ['没劲', '偏低', '一般', '不错', '充沛'],
-    moodLabels: ['很糟', '低落', '一般', '不错', '很好']
+    cEnd: ''
   },
 
   onLoad() { this.refresh(); },
@@ -183,13 +139,9 @@ Page({
     const groups = buildTimeline();
     const today = engine.dayKey();
     const t = groups.find(g => g.date === today);
-    const types = settings.types().map(x => ({ key: x.key, label: x.label, color: settings.colorFor(x.key) }));
-    const typeKey = this.data.typeKey || (types[0] || {}).key || 'life';
     const logs = store.getLogs();
     this.setData({
       groups, todayCount: t ? t.logs.length : 0,
-      types, typeKey,
-      typeTags: settings.tagsOf(typeKey),
       todayKcal: food.kcalOfDay(logs, today),
       stats: this.data.tab === 'stats' ? this.buildStats() : null
     });
@@ -266,26 +218,16 @@ Page({
 
   onQuickInput(e) {
     const v = e.detail.value;
-    const infer = inferOf(v);
     const parseHint = this.parseTrain(v);
-    this.setData({ quickText: v, infer, parseHint });
+    this.setData({ quickText: v, parseHint });
     this.syncSave();
   },
 
-  // 任一输入变化后重算保存按钮的可用态（WXML 不能调方法，只能走 data）
+  // 只按正文判断保存可用态（精力/情绪/标签已随个人状态记录一起下线）
   syncSave() {
     const on = this.canSave();
     if (on !== this.data.saveOn) this.setData({ saveOn: on });
-    const bits = [];
-    if (this.data.quickEnergy) bits.push('精力 ' + this.data.quickEnergy);
-    if (this.data.quickMood) bits.push('情绪 ' + this.data.quickMood);
-    const n = (this.data.pickedTags || []).length;
-    if (n) bits.push(n + ' 个标签');
-    const sum = bits.length ? bits.join(' · ') : '精力 / 情绪 / 标签';
-    if (sum !== this.data.moreSum) this.setData({ moreSum: sum });
   },
-
-  toggleMore() { this.setData({ moreOpen: !this.data.moreOpen }); },
 
   // "12×4 22.5kg 深蹲" → 提示可转成训练
   parseTrain(txt) {
@@ -330,18 +272,10 @@ Page({
       sets: p.sets, reps: p.reps, weight: p.weight || 0, groups
     });
     if (txt) {
-      const ty = (this.data.infer && this.data.infer.key) || this.data.typeKey || 'life';
-      actions.addNote(txt, {
-        score: this.data.quickEnergy || null,
-        mood: this.data.quickMood || null,
-        type: ty,
-        tags: this.data.pickedTags.join(','),
-        date: today
-      });
+      actions.addNote(txt, { date: today });
     }
     this.setData({
-      quickText: '', quickEnergy: 0, quickMood: 0, pickedTags: [], typePicked: false,
-      infer: null, parseHint: null, yesterday: false, saveOn: false, moreSum: '精力 / 情绪 / 标签'
+      quickText: '', parseHint: null, yesterday: false, saveOn: false
     });
     ui.ok();
     this.refresh();
@@ -351,57 +285,19 @@ Page({
     });
   },
 
-  pickType(e) {
-    const key = e.currentTarget.dataset.k;
-    this.setData({ typeKey: key, typeTags: settings.tagsOf(key), pickedTags: [], typePicked: true });
-    this.syncSave();
-  },
-
-  toggleTag(e) {
-    const tag = e.currentTarget.dataset.tag;
-    const arr = this.data.pickedTags.slice();
-    const i = arr.indexOf(tag);
-    if (i >= 0) arr.splice(i, 1); else arr.push(tag);
-    this.setData({ pickedTags: arr });
-    this.syncSave();
-  },
-
-  applyInfer() {
-    const inf = this.data.infer;
-    if (!inf) return;
-    this.setData({ typeKey: inf.key, typeTags: settings.tagsOf(inf.key), pickedTags: (inf.tags || []).slice(), typePicked: true });
-    this.syncSave();
-  },
-
   toggleYesterday() { this.setData({ yesterday: !this.data.yesterday }); },
 
   loadDemo() {
     this.setData({
-      quickText: '加班到十点，有点焦虑，晚饭吃得很赶',
-      quickEnergy: 2,
-      quickMood: 2
+      quickText: '今天练了胸，晚饭吃了鸡胸和米饭'
     }, () => {
-      const inf = inferOf(this.data.quickText);
-      this.setData({ infer: inf });
-      if (inf) this.setData({ typeKey: inf.key, typeTags: settings.tagsOf(inf.key), pickedTags: (inf.tags || []).slice() });
+      const parseHint = this.parseTrain(this.data.quickText);
+      this.setData({ parseHint });
       this.syncSave();
     });
   },
 
   goSetting() { wx.switchTab({ url: '/pages/setting/index' }); },
-
-  pickScore(e) {
-    const k = e.currentTarget.dataset.k;
-    this.setData({ [k]: Number(e.currentTarget.dataset.v) });
-    this.syncSave();
-  },
-
-  onScoreSlide(e) {
-    const k = e.currentTarget.dataset.k;
-    ui.light();
-    this.setData({ [k]: Number(e.detail.value) });
-    this.syncSave();
-  },
 
   openLogMenu(e) {
     const id = e.currentTarget.dataset.id;
@@ -415,47 +311,20 @@ Page({
     });
   },
 
-  // 保存门槛：正文 / 精力档 / 情绪档 / 标签 / 用户主动点过的类型，任一有内容即可存
+  // 保存门槛：有正文即可存（精力/情绪/标签已随个人状态记录下线）
   canSave() {
-    const t = (this.data.quickText || '').trim();
-    return !!(t || this.data.quickEnergy || this.data.quickMood
-      || (this.data.pickedTags || []).length || this.data.typePicked);
-  },
-
-  // 没写正文但有档位/标签时，生成一句可读的兜底正文，避免时间线出现空白条目
-  fallbackText() {
-    const parts = [];
-    const e = this.data.quickEnergy;
-    const m = this.data.quickMood;
-    const eLab = ['很低', '偏低', '一般', '不错', '充沛'];
-    const mLab = ['很糟', '低落', '一般', '不错', '很好'];
-    if (e) parts.push('精力' + eLab[e - 1]);
-    if (m) parts.push('情绪' + mLab[m - 1]);
-    const tags = (this.data.pickedTags || []).slice(0, 3);
-    if (tags.length) parts.push(tags.join('、'));
-    if (!parts.length) {
-      const ty = (this.data.types || []).filter(t => t.key === this.data.typeKey)[0];
-      parts.push(ty ? ty.label : '随手记');
-    }
-    return parts.join(' · ');
+    return !!(this.data.quickText || '').trim();
   },
 
   saveQuick() {
     if (!this.canSave()) {
-      // 保存按钮一直可点：空着点就给一句最短的下一步，不把按钮做成灰的
-      wx.showToast({ title: '写一句就行，或点「＋ 补充」记状态', icon: 'none' });
+      wx.showToast({ title: '写一句就行', icon: 'none' });
       return;
     }
-    const txt = (this.data.quickText || '').trim() || this.fallbackText();
+    const txt = (this.data.quickText || '').trim();
     const date = this.data.yesterday ? stats.shiftDay(engine.dayKey(), -1) : engine.dayKey();
-    actions.addNote(txt, {
-      score: this.data.quickEnergy || null,
-      mood: this.data.quickMood || null,
-      type: this.data.typeKey || 'life',
-      tags: this.data.pickedTags.join(','),
-      date
-    });
-    this.setData({ quickText: '', quickEnergy: 0, quickMood: 0, pickedTags: [], typePicked: false, infer: null, parseHint: null, yesterday: false, saveOn: false, moreSum: '精力 / 情绪 / 标签' });
+    actions.addNote(txt, { date });
+    this.setData({ quickText: '', parseHint: null, yesterday: false, saveOn: false });
     ui.ok();
     this.refresh();
     wx.showToast({ title: '已记录', icon: 'none' });
