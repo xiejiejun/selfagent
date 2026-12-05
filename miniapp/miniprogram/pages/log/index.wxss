@@ -123,7 +123,10 @@
 .mh-l { font-size: 24rpx; color: #5B6461; flex: none; }
 .mh-k { margin-left: auto; font-size: 28rpx; font-weight: 700; color: #14181A; white-space: nowrap; flex: none; }
 .mh-u { font-size: 19rpx; color: #A9B3AF; flex: none; }
-.mitem { display: flex; align-items: center; gap: 10rpx; padding: 6rpx 0; }
+.mitem { display: block; padding: 8rpx 0; }
+.mi-h { display: flex; align-items: center; gap: 10rpx; }
+/* 每个食材的碳蛋脂：小灰字一行，不抢主行的名称与热量 */
+.mi-mac { display: block; margin-top: 4rpx; font-size: 19rpx; color: #A9B3AF; }
 .mn { flex: 1; min-width: 0; font-size: 24rpx; color: #14181A; }
 .mn.low { color: #A87400; }
 .mlow { font-size: 18rpx; color: #A87400; background: #FFF4DC; border-radius: 6rpx; padding: 2rpx 8rpx; margin-right: 6rpx; flex: none; }

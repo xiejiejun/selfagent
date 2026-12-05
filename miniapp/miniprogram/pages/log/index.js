@@ -60,14 +60,33 @@ function buildTimeline() {
       const m = l.meta || {};
       const items = (m.items || []).map(x => {
         const c = x.confidence == null ? 1 : Number(x.confidence);
+        let grams = Number(x.grams) || 0;
+        let kcal = Number(x.kcal) || 0;
+        let protein = Number(x.protein) || 0;
+        let fat = Number(x.fat) || 0;
+        let carbs = Number(x.carbs) || 0;
+        // 1.0.94 之前的老记录没有宏量：按名字回查食物库 + 克数（缺克数按锚点补）现算，不写库
+        let noMacro = false;
+        if (!protein && !fat && !carbs) {
+          const entry = nutrition.byName(x.name);
+          if (entry) {
+            if (!grams) grams = nutrition.gramsOfPortion(entry, x.portionType || 'fist');
+            const mc = nutrition.macroOf(entry, grams);
+            protein = mc.protein; fat = mc.fat; carbs = mc.carbs;
+            if (!kcal) kcal = mc.kcal;
+          } else {
+            noMacro = true;
+          }
+        }
         return {
           name: String(x.name || ''),
           portion: String(x.portion || ''),
-          grams: Number(x.grams) || 0,
-          kcal: Number(x.kcal) || 0,
-          protein: Number(x.protein) || 0,
-          fat: Number(x.fat) || 0,
-          carbs: Number(x.carbs) || 0,
+          grams,
+          kcal,
+          protein,
+          fat,
+          carbs,
+          noMacro,
           low: c < 0.6,
           est: c >= 0.6 && c < 0.85
         };
