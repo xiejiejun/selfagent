@@ -18,6 +18,7 @@
         <view
           class="qk-ghost {{g.on ? 'on' : ''}}"
           wx:for="{{ghosts}}"
+          wx:for-item="g"
           wx:key="key"
           data-key="{{g.key}}"
           bindtap="onGhost"
