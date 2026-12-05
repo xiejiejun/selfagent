@@ -15,7 +15,7 @@ const TMPL = 'whCghbXJjZbMzZACF7k5lhLSPynVFAUPzFvf7gXrWqM';
 Page({
   data: {
     height: '', weight: '', goal: '',
-    logsCount: 0, recordsCount: 0, cardioCount: 0,
+    logsCount: 0, recordsCount: 0, cardioCount: 0, mealCount: 0,
     syncText: '未同步', syncOn: false, syncAuto: true, cloudReady: false, busy: false,
     panel: '', panelTitle: '', bodyH: 0,
     typesView: [],
@@ -296,6 +296,7 @@ Page({
     const sub = st.sub || {};
     const typesView = settings.types().map(t => ({ key: t.key, label: t.label, color: settings.colorFor(t.key), tags: t.tags || [] }));
     const logsCount = (store.getLogs() || []).length;
+    const mealCount = (store.getLogs() || []).filter(l => l && l.kind === 'meal').length;
     const recordsCount = (train.records || []).length;
     const cardioCount = (train.cardio || []).length;
     const memList = settings.mem();
@@ -319,6 +320,7 @@ Page({
       weight: p.weight || '',
       goal: p.goal || '',
       logsCount,
+      mealCount,
       recordsCount,
       cardioCount,
       syncText: last,
@@ -343,8 +345,8 @@ Page({
         profile: (p.height || p.weight) ? ((p.height || '—') + ' cm · ' + (p.weight || '—') + ' kg') : '还没填',
         train: '休息 ' + (cfg.rest || 90) + 's · 自动下一组' + (cfg.autoNext ? '开' : '关'),
         ai: (LIB && LIB.length ? LIB.length : '—') + ' 动作 · AI' + (this.data.cloudReady ? '已连接' : '未连接'),
-        data: logsCount + ' 日志 · ' + recordsCount + ' 力量 · ' + cardioCount + ' 有氧',
-        about: version + ' · ' + (release.RELEASES[0] ? release.RELEASES[0].s.slice(0, 14) + '…' : '新手引导')
+        data: mealCount + ' 饮食 · ' + recordsCount + ' 力量 · ' + cardioCount + ' 有氧',
+        about: version + ' · ' + (release.RELEASES.length + ' 版记录')
       }
     });
     if (!this.data.cloudReady) {

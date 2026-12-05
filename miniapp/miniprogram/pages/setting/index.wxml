@@ -209,7 +209,7 @@
     <!-- 数据 -->
     <block wx:if="{{panel === 'data'}}">
       <view class="nums">
-        <view class="n"><text class="nv">{{logsCount}}</text><text class="nt">日志</text></view>
+        <view class="n"><text class="nv">{{mealCount}}</text><text class="nt">饮食</text></view>
         <view class="n"><text class="nv">{{recordsCount}}</text><text class="nt">力量记录</text></view>
         <view class="n"><text class="nv">{{cardioCount}}</text><text class="nt">有氧记录</text></view>
       </view>
