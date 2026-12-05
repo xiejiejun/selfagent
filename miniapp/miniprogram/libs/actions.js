@@ -184,7 +184,15 @@ function addMeal(input) {
   const items = (o.items || []).filter(x => x && x.name).map(x => ({
     name: String(x.name).slice(0, 20),
     portion: String(x.portion || ''),
+    grams: Math.max(0, Math.round(Number(x.grams) || 0)),
     kcal: Math.max(0, Math.round(Number(x.kcal) || 0)),
+    protein: Math.round((Number(x.protein) || 0) * 10) / 10,
+    fat: Math.round((Number(x.fat) || 0) * 10) / 10,
+    carbs: Math.round((Number(x.carbs) || 0) * 10) / 10,
+    baseKcal: Math.max(0, Math.round(Number(x.baseKcal) || 0)),
+    basePortion: String(x.basePortion || ''),
+    factor: Number(x.factor) || 1,
+    portionType: String(x.portionType || ''),
     confidence: x.confidence == null ? 1 : Math.max(0, Math.min(1, Number(x.confidence)))
   })).slice(0, 12);
   const totalKcal = items.reduce((a, x) => a + x.kcal, 0);

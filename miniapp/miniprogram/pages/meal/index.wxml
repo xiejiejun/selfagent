@@ -81,6 +81,22 @@
         <image wx:if="{{img}}" class="cthumb" src="{{img}}" mode="aspectFill" />
       </view>
 
+      <!-- 宏量：蛋白 / 脂肪 / 碳水 -->
+      <view class="macros">
+        <view class="macro">
+          <text class="mc-v">P {{totalP}}</text>
+          <text class="mc-u">蛋白 g</text>
+        </view>
+        <view class="macro">
+          <text class="mc-v">F {{totalF}}</text>
+          <text class="mc-u">脂肪 g</text>
+        </view>
+        <view class="macro">
+          <text class="mc-v">C {{totalC}}</text>
+          <text class="mc-u">碳水 g</text>
+        </view>
+      </view>
+
       <view class="mealrow">
         <text class="mr-l">餐次</text>
         <text class="mchip {{meal === item ? 'on' : ''}}" wx:for="{{meals}}" wx:key="*this" data-m="{{item}}" bindtap="pickMeal">{{item}}</text>
@@ -88,24 +104,39 @@
 
       <view class="rows">
         <block wx:for="{{items}}" wx:for-item="it" wx:for-index="i" wx:key="k">
-          <view class="row {{it.low ? 'low' : ''}}" data-i="{{i}}" bindtap="toggleItem">
+          <view class="row {{it.low ? 'low' : ''}} {{it.est ? 'est' : ''}}" data-i="{{i}}" bindtap="toggleItem">
             <view class="rl">
               <text class="rn">{{it.name}}</text>
-              <text class="rp">{{it.portion}}</text>
+              <text class="rp" wx:if="{{!it.low}}">{{it.portion}}</text>
+              <text class="rp" wx:else>{{it.range || it.portion}}</text>
+              <text class="rest" wx:if="{{it.est}}">估算</text>
               <text class="rwarn" wx:if="{{it.low}}">待确认</text>
               <text class="rok" wx:if="{{it.confText && !it.low}}">{{it.confText}}</text>
             </view>
-            <text class="rk">{{it.kcal}}</text>
-            <text class="ru">kcal</text>
+            <view class="rr">
+              <text class="rk">{{it.kcal}}</text>
+              <text class="ru">kcal</text>
+              <text class="rpf">P{{it.protein}}·F{{it.fat}}·C{{it.carbs}}</text>
+            </view>
             <text class="rx" data-i="{{i}}" catchtap="delItem">✕</text>
           </view>
           <view class="chips" wx:if="{{it.chips}}">
             <text class="chip {{it.factor === 0.5 ? 'on' : ''}}" data-i="{{i}}" data-f="0.5" catchtap="setFactor">少半份</text>
             <text class="chip {{it.factor === 1 ? 'on' : ''}}" data-i="{{i}}" data-f="1" catchtap="setFactor">标准</text>
             <text class="chip {{it.factor === 2 ? 'on' : ''}}" data-i="{{i}}" data-f="2" catchtap="setFactor">多一倍</text>
-            <text class="chip-tip">点一下改份量，下次按你的习惯估</text>
+            <text class="chip" data-i="{{i}}" catchtap="openGram">改克数</text>
+            <text class="chip-tip">点一下改份量，或直接改克数，下次按你的习惯估</text>
           </view>
         </block>
+      </view>
+
+      <!-- 改克数输入 -->
+      <view class="grambox" wx:if="{{gramIdx >= 0}}">
+        <text class="gram-l">克数</text>
+        <input class="gramin" type="number" value="{{gramText}}" bindinput="onGramInput" confirm-type="done" bindconfirm="confirmGram" focus="{{gramIdx >= 0}}" />
+        <text class="gram-u">g</text>
+        <text class="gram-ok" bindtap="confirmGram">确定</text>
+        <text class="gram-x" bindtap="cancelGram">取消</text>
       </view>
 
       <view class="addrow" wx:if="{{!addOpen}}" bindtap="toggleAdd">
@@ -118,11 +149,12 @@
 
       <view class="conf">
         <text class="cdots">{{conf}}</text>
-        <text class="ctx">置信度{{lowConf ? ' · 标黄的项确认一下' : ''}}</text>
+        <text class="ctx">置信度{{lowConf ? ' · 标黄的项确认一下' : (hasEst ? ' · 淡黄的按估算值' : '')}}</text>
       </view>
-      <text class="cnote">份量按常见餐具估算，误差 ±20-40% 属正常，看趋势就够</text>
+      <text class="cnote">份量按通用参照估算，克数与宏量由本地食物库换算；误差 ±20-40% 属正常，看趋势就够</text>
+      <text class="c-src">数据来源：AI 估算，仅供参考</text>
 
-      <text class="c-corr" bindtap="hintEdit" wx:if="{{editIdx < 0}}">份量不准？点上面任一项改一下</text>
+      <text class="c-corr" bindtap="hintEdit" wx:if="{{editIdx < 0}}">份量或克数不准？点上面任一项改一下</text>
 
       <text class="save" bindtap="save">保存到今天</text>
       <text class="savenote">图片默认用完即弃，可在设置里改成保留</text>

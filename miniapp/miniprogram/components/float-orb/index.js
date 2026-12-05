@@ -201,10 +201,18 @@ Component({
       this._suppressTap = true;
       wx.vibrateShort({ type: 'medium' });
       const on = !this.data.menuOn;
-      // 三项菜单比球宽：贴右边时向左收，别出屏
-      const menuW = 430 * this._px;
+      // 两档菜单比球略宽：贴右边时向左收，别出屏
+      const menuW = 190 * this._px;
       const left = Math.max(8, Math.min(this.data.left, this._win.w - menuW - 12));
       this.setData({ menuOn: on, menuLeft: Math.round(left) });
+    },
+
+    // 点球：按挡位跳转。拖动/长按后的松手点按会被 _suppressTap/_lastMoved 拦掉
+    onTap() {
+      if (this._suppressTap || this._lastMoved) return;
+      if (this.data.mode === 'summary') { this.triggerEvent('summary'); return; }
+      if (this.data.mode === 'focus') { this.triggerEvent('focus'); return; }
+      this.gotoMeal();
     },
 
     // 「吃」：直接进饮食页（拍照 / 一句话 / 今日列表都在那一页）
@@ -230,13 +238,6 @@ Component({
       this.persist();
       this.refreshCount();
       wx.showToast({ title: '已切到专注模式', icon: 'none' });
-    },
-
-    // 第三挡：找动作（学习场景，任意页面两击进动作库）
-    openLibrary() {
-      this._suppressTap = false;
-      this.setData({ menuOn: false });
-      wx.navigateTo({ url: '/pages/library/index?from=learn' });
     },
   }
 });

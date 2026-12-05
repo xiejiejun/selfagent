@@ -104,3 +104,25 @@
 /* 按克重 / AI 估算的轻标签：灰绿小字，不抢热量数字 */
 .rok { margin-left: 8rpx; font-size: 19rpx; color: #12A594; background: #EFF8F5; padding: 2rpx 8rpx; border-radius: 8rpx; }
 .sbtn.off { opacity: .55; }
+
+/* 宏量汇总 */
+.macros { display: flex; gap: 12rpx; margin-top: 14rpx; }
+.macro { flex: 1; background: #F4F7F6; border-radius: 12rpx; padding: 12rpx 0; display: flex; flex-direction: column; align-items: center; gap: 2rpx; }
+.mc-v { font-size: 26rpx; font-weight: 700; color: #14181A; }
+.mc-u { font-size: 19rpx; color: #8A9490; }
+
+/* 每行宏量小字 + 估算角标 */
+.rr { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.rpf { font-size: 18rpx; color: #A9B3AF; margin-top: 2rpx; }
+.rest { font-size: 19rpx; color: #8A5B00; background: #FFF4DC; border-radius: 8rpx; padding: 4rpx 10rpx; }
+.row.est .rn { color: #6B5400; }
+
+/* 改克数 */
+.grambox { display: flex; align-items: center; gap: 10rpx; padding: 16rpx 0; border-top: 1rpx solid #F0F4F3; }
+.gram-l { font-size: 21rpx; color: #8A9490; }
+.gramin { width: 140rpx; height: 64rpx; font-size: 26rpx; text-align: center; background: #F4F7F6; border-radius: 10rpx; }
+.gram-u { font-size: 21rpx; color: #8A9490; }
+.gram-ok { font-size: 23rpx; color: #fff; background: #12A594; border-radius: 10rpx; padding: 12rpx 22rpx; }
+.gram-x { font-size: 22rpx; color: #8A9490; padding: 12rpx 8rpx; }
+
+.c-src { display: block; margin-top: 8rpx; font-size: 18rpx; color: #A9B3AF; }

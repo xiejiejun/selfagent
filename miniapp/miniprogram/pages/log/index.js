@@ -6,6 +6,7 @@ const stats = require('../../libs/stats');
 const data = require('../../libs/data/index');
 const ui = require('../../libs/ui');
 const food = require('../../libs/food');
+const nutrition = require('../../libs/nutrition');
 const ai = require('../../libs/ai');
 const sanity = require('../../libs/sanity');
 
@@ -89,12 +90,20 @@ function buildTimeline() {
 
     if (l.kind === 'meal') {
       const m = l.meta || {};
-      const items = (m.items || []).map(x => ({
-        name: String(x.name || ''),
-        portion: String(x.portion || ''),
-        kcal: Number(x.kcal) || 0,
-        low: x.confidence != null && Number(x.confidence) < 0.6
-      }));
+      const items = (m.items || []).map(x => {
+        const c = x.confidence == null ? 1 : Number(x.confidence);
+        return {
+          name: String(x.name || ''),
+          portion: String(x.portion || ''),
+          grams: Number(x.grams) || 0,
+          kcal: Number(x.kcal) || 0,
+          protein: Number(x.protein) || 0,
+          fat: Number(x.fat) || 0,
+          carbs: Number(x.carbs) || 0,
+          low: c < 0.6,
+          est: c >= 0.6 && c < 0.85
+        };
+      });
       g.logs.push({
         id: l.id, kind: 'meal', isMeal: true, isTrain: false, timeText: engine.fmtTime(l.time),
         meal: String(m.meal || ''),
@@ -134,6 +143,9 @@ Page({
     quickMood: 0,
     editorVisible: false,
     payload: null,
+    mealEdit: null,
+    mealEditAdd: '',
+    editMeals: ['早餐', '午餐', '晚餐', '加餐'],
     todayCount: 0,
     types: [],
     typeKey: '',
@@ -160,6 +172,8 @@ Page({
 
   onLoad() { this.refresh(); },
   onShow() { this.refresh(); },
+
+  noop() {},
 
   buildStats() {
     return stats.rangeStats(store.getTrain(), store.getLogs(), this.data.range, { start: this.data.cStart, end: this.data.cEnd });
@@ -488,38 +502,109 @@ Page({
     });
   },
 
-  // 饮食卡：点某一行就地改份量（少半份 / 标准 / 多一倍），总热量与日志文案同步重算
-  fixMeal(e) {
+  // 饮食卡：点任一行打开整餐编辑（餐次 / 克数 / 食材增删改）
+  openMealEdit(e) {
     const ds = e.currentTarget.dataset;
     const id = ds.id;
-    const idx = Number(ds.i);
     const logs = store.getLogs() || [];
     const l = logs.find(x => x && x.id === id);
-    if (!l || !l.meta || !(l.meta.items || [])[idx]) return;
-    const it = l.meta.items[idx];
-    const factor = [0.5, 1, 2];
-    wx.showActionSheet({
-      itemList: ['少半份', '标准', '多一倍'],
-      success: (r) => {
-        const f = factor[r.tapIndex];
-        const base = Number(it.baseKcal) || Number(it.kcal) || 0;
-        const baseP = String(it.basePortion || it.portion || '1 份');
-        const scaled = food.rescale({ name: it.name, portion: baseP, kcal: base, baseKcal: base, factor: 1, confidence: it.confidence }, f);
-        it.baseKcal = base;
-        it.basePortion = baseP;
-        it.factor = f;
-        it.portion = scaled.portion;
-        it.kcal = scaled.kcal;
-        l.meta.totalKcal = food.totalOf(l.meta.items);
-        l.content = (l.meta.meal || '一餐') + ' · 约 ' + l.meta.totalKcal + ' kcal';
-        l.ts = Date.now();
-        store.setLogs(engine.dedupeLogs(logs));
-        store.markDirty('logs', l.id);
-        this.refresh();
-        wx.showToast({ title: '已改为 ' + scaled.portion, icon: 'none' });
-      },
-      fail: () => {}
+    if (!l || !l.meta) return;
+    const items = (l.meta.items || []).map(x => ({
+      name: String(x.name || ''),
+      portion: String(x.portion || ''),
+      grams: Number(x.grams) || 0,
+      kcal: Number(x.kcal) || 0,
+      protein: Number(x.protein) || 0,
+      fat: Number(x.fat) || 0,
+      carbs: Number(x.carbs) || 0,
+      confidence: x.confidence == null ? 1 : Number(x.confidence),
+      low: x.confidence != null && Number(x.confidence) < 0.6
+    }));
+    this.setData({ mealEdit: { id, meal: String(l.meta.meal || '一餐'), items }, mealEditAdd: '' });
+  },
+
+  closeMealEdit() { this.setData({ mealEdit: null, mealEditAdd: '' }); },
+
+  pickEditMeal(e) {
+    const m = e.currentTarget.dataset.m;
+    if (!this.data.mealEdit) return;
+    this.setData({ 'mealEdit.meal': m });
+  },
+
+  onEditName(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    if (!this.data.mealEdit) return;
+    this.setData({ ['mealEdit.items[' + i + '].name']: e.detail.value });
+  },
+
+  onEditGrams(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    if (!this.data.mealEdit) return;
+    this.setData({ ['mealEdit.items[' + i + '].grams']: Number(e.detail.value) || 0 });
+  },
+
+  delEditItem(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    if (!this.data.mealEdit) return;
+    const items = this.data.mealEdit.items.filter((x, k) => k !== i);
+    this.setData({ 'mealEdit.items': items });
+  },
+
+  onEditAddInput(e) { this.setData({ mealEditAdd: e.detail.value }); },
+
+  addEditItem() {
+    const t = String(this.data.mealEditAdd || '').trim();
+    if (!t || !this.data.mealEdit) return;
+    const parsed = food.enrichItems(food.parseText(t));
+    if (!parsed.length) { wx.showToast({ title: '没看懂，写成「米饭一碗」', icon: 'none' }); return; }
+    const items = this.data.mealEdit.items.concat(parsed.map(x => ({
+      name: x.name, portion: x.portion || '', grams: x.grams || 0, kcal: x.kcal || 0,
+      protein: x.protein || 0, fat: x.fat || 0, carbs: x.carbs || 0,
+      confidence: x.confidence == null ? 1 : x.confidence, low: !!x.needAi
+    }))).slice(0, 16);
+    this.setData({ 'mealEdit.items': items, mealEditAdd: '' });
+  },
+
+  saveMealEdit() {
+    const edit = this.data.mealEdit;
+    if (!edit) return;
+    const logs = store.getLogs() || [];
+    const l = logs.find(x => x && x.id === edit.id);
+    if (!l || !l.meta) { this.closeMealEdit(); return; }
+    const items = edit.items.filter(x => x && String(x.name || '').trim()).map(x => {
+      const rawName = String(x.name || '').slice(0, 20);
+      const entry = nutrition.byName(rawName);
+      const name = entry ? entry.name : rawName;
+      const grams = Math.max(0, Math.round(Number(x.grams) || 0));
+      const macro = entry && grams ? nutrition.macroOf(entry, grams)
+        : { grams, kcal: Math.max(0, Math.round(Number(x.kcal) || 0)), protein: 0, fat: 0, carbs: 0 };
+      return {
+        name,
+        portion: grams ? (grams + 'g') : String(x.portion || ''),
+        grams: macro.grams,
+        kcal: macro.kcal,
+        protein: macro.protein, fat: macro.fat, carbs: macro.carbs,
+        baseKcal: entry ? entry.kcal : (Number(x.kcal) || 0),
+        basePortion: String(x.portion || ''),
+        factor: 1,
+        confidence: x.confidence == null ? 1 : Math.max(0, Math.min(1, Number(x.confidence)))
+      };
     });
+    const totalKcal = food.totalOf(items);
+    const macro = food.macroTotal(items);
+    l.meta.items = items;
+    l.meta.meal = String(edit.meal || '一餐').slice(0, 6);
+    l.meta.totalKcal = totalKcal;
+    l.meta.totalP = macro.protein;
+    l.meta.totalF = macro.fat;
+    l.meta.totalC = macro.carbs;
+    l.content = (l.meta.meal || '一餐') + ' · 约 ' + totalKcal + ' kcal';
+    l.ts = Date.now();
+    store.setLogs(engine.dedupeLogs(logs));
+    store.markDirty('logs', l.id);
+    this.setData({ mealEdit: null, mealEditAdd: '' });
+    this.refresh();
+    wx.showToast({ title: '已保存', icon: 'success' });
   },
 
   delLog(e) {

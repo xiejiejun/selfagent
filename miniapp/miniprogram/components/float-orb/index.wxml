@@ -1,7 +1,6 @@
 <view class="orb-menu" wx:if="{{menuOn}}" style="left: {{menuLeft}}px; top: {{top}}px;">
   <view class="mopt {{mode === 'focus' ? 'on' : ''}}" catchtap="pickFocus">练</view>
   <view class="mopt {{mode === 'meal' ? 'on' : ''}}" catchtap="pickMeal">吃</view>
-  <view class="mopt" catchtap="openLibrary">📚 找动作</view>
 </view>
 
 <movable-area class="orb-area">

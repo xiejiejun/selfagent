@@ -48,12 +48,12 @@
         "text": "训练"
       },
       {
-        "pagePath": "pages/log/index",
-        "text": "记录"
-      },
-      {
         "pagePath": "pages/agent/index",
         "text": "分析"
+      },
+      {
+        "pagePath": "pages/log/index",
+        "text": "记录"
       },
       {
         "pagePath": "pages/setting/index",

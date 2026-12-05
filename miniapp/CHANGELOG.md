@@ -3,6 +3,23 @@
 版本号与体验版上传号对应；日期为北京时间。
 从 1.0.92 起，版本号与更新梗概同时写进小程序「我的 → 关于 → 更新记录」，来源是 `miniprogram/libs/release.js`。
 
+## 1.0.94 · 2026-12-05
+
+**回合：饮食从「趋势记录」升级「营养估算」 + 饮食记录可编辑 + 悬浮球修复**
+
+- **tab 互换**：tabBar 从 今天/训练/记录/分析/我的 改为 **今天/训练/分析/记录/我的** —— 分析回第 3 位，记录第 4 位（`miniprogram/app.json`）。
+- **悬浮球修复**：1.0.93 删快记弹层时把 `onTap` 方法一起截掉了，而 `movable-view` 仍 `bindtap="onTap"`，导致「吃」档点了没反应。本版补回 `onTap`（summary/focus 走 triggerEvent，meal 走 `navigateTo('/pages/meal/index')`）；长按菜单去掉「找动作」，只留「练 / 吃」两档。
+- **营养估算四段解耦**（新增 `libs/nutrition.js`，约 190 项高频食物库 + 别名归一化 + 锚点换算）：
+  - ① 视觉识别：`libs/food.js` 的 `visionMessages` 改成结构化 JSON，模型只输出 `name / portion(通用参照) / portionType(hand|fist|bowl|plate|spoon|egg) / confidence / note`，**不再猜克数、不再猜热量**；一次 ≤6 样。
+  - ② 份量→克数：`nutrition.ANCHOR` 本地锚点表按食物大类给默认克数，UI 可点「改克数」微调。
+  - ③ 宏量：每 100g 存 蛋白/脂肪/碳水，kcal 由宏量自洽计算；别名归一化（鸡胸/烤鸡胸→鸡胸肉 等）。
+  - ④ 置信度三层 UI：≥0.85 直接给数；0.6~0.85 给数 + 淡黄「估算」角标；<0.6 显示范围（如 80~140g）+「待确认」必须改完才放心记入。汇总卡加「数据来源：AI 估算，仅供参考」。
+  - ⑤ 校准落库：`food.recordCalibration` 存 (照片hash, 模型输出, 用户最终修正)，阶段一只落库 + 供统计，不训练。
+- **饮食记录可编辑**：`pages/log` 的饮食卡点任一行（或「编辑」）打开整餐编辑弹层 —— 改餐次（早/午/晚/加餐）、改每项克数、改名、删食材、增食材；保存时按库归一化重算宏量并同步 `meta.totalKcal` 与文案。`pages/meal` 确认卡同步支持改克数、显示 P/F/C 宏量。
+- 数据面：`actions.addMeal` 的 `meta.items` 每项新增 `grams/protein/fat/carbs/portionType/basePortion`，旧记录（无克数）在编辑或展示时回退到 `portion` 文案，不回锁。
+
+验证：`app.json` 解析通过，tabBar 五项为 今天/训练/分析/记录/我的；`nutrition.js` 190 项全量自洽（kcal≈4P+9F+4C 无异常）；改动文件全部 `node --check` 通过。真机需确认：拍照识别返回克数+宏量，低置信显示范围，记录页点饮食卡能改餐次/克数/增删食材，悬浮球「吃」点进饮食页、长按菜单只有练/吃。
+
 ## 1.0.93 · 2026-12-05
 
 **回合：记录回到 tab，饮食改为入口型功能**

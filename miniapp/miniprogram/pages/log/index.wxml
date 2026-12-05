@@ -134,14 +134,16 @@
             <text class="mh-l">{{lg.meal || '一餐'}}</text>
             <text class="mh-k">约 {{lg.kcal}}</text>
             <text class="mh-u">kcal</text>
+            <text class="mh-edit" data-id="{{lg.id}}" catchtap="openMealEdit">编辑</text>
           </view>
-          <view class="mitem" wx:for="{{lg.items}}" wx:for-item="mi" wx:for-index="mii" wx:key="name" data-id="{{lg.id}}" data-i="{{mii}}" bindtap="fixMeal">
+          <view class="mitem" wx:for="{{lg.items}}" wx:for-item="mi" wx:for-index="mii" wx:key="name" data-id="{{lg.id}}" bindtap="openMealEdit">
             <text class="mn {{mi.low ? 'low' : ''}}">{{mi.name}}</text>
             <text class="mlow" wx:if="{{mi.low}}">待确认</text>
-            <text class="mp">{{mi.portion}}</text>
+            <text class="mest" wx:elif="{{mi.est}}">估算</text>
+            <text class="mp">{{mi.grams ? mi.grams + 'g' : mi.portion}}</text>
             <text class="mk2">{{mi.kcal}}<text class="mku"> kcal</text></text>
           </view>
-          <text class="mhint" wx:if="{{lg.items.length}}">点任一项改份量</text>
+          <text class="mhint" wx:if="{{lg.items.length}}">点任一项编辑这餐（餐次 / 克数 / 食材）</text>
           <image class="mpic" wx:if="{{lg.pic}}" src="{{lg.pic}}" mode="aspectFill" />
         </block>
 
@@ -217,5 +219,37 @@
   bind:confirm="onEditorConfirm"
   bind:delete="onEditorDelete"
 />
+
+<!-- 饮食编辑弹层：餐次 / 克数 / 食材增删改 -->
+<view class="me-mask" wx:if="{{mealEdit}}" bindtap="closeMealEdit">
+  <view class="me-sheet" catchtap="noop">
+    <view class="me-head">
+      <text class="me-t">编辑饮食</text>
+      <text class="me-x" bindtap="closeMealEdit">✕</text>
+    </view>
+
+    <view class="me-mealrow">
+      <text class="me-ml">餐次</text>
+      <text class="me-mchip {{mealEdit.meal === item ? 'on' : ''}}" wx:for="{{editMeals}}" wx:key="*this" data-m="{{item}}" bindtap="pickEditMeal">{{item}}</text>
+    </view>
+
+    <view class="me-rows">
+      <view class="me-row" wx:for="{{mealEdit.items}}" wx:for-item="it" wx:for-index="i" wx:key="i">
+        <input class="me-name" value="{{it.name}}" data-i="{{i}}" bindinput="onEditName" placeholder="食物名" />
+        <input class="me-gram" type="number" value="{{it.grams}}" data-i="{{i}}" bindinput="onEditGrams" placeholder="克" />
+        <text class="me-g">g</text>
+        <text class="me-k">{{it.kcal}}kcal</text>
+        <text class="me-del" data-i="{{i}}" catchtap="delEditItem">✕</text>
+      </view>
+    </view>
+
+    <view class="me-add">
+      <input class="me-addin" placeholder="米饭一碗 / 鸡胸100g / 两个鸡蛋" value="{{mealEditAdd}}" bindinput="onEditAddInput" confirm-type="done" bindconfirm="addEditItem" />
+      <text class="me-addok" bindtap="addEditItem">加入</text>
+    </view>
+
+    <text class="me-save" bindtap="saveMealEdit">保存</text>
+  </view>
+</view>
 
 
