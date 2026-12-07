@@ -135,6 +135,11 @@ function buildView(date) {
 }
 
 Page({
+  onPageScroll(e) {
+    const s = e.scrollTop > 24 ? 1 : 0;
+    if (s !== this.data.__stuck) this.setData({ __stuck: s });
+  },
+
   data: {
     date: '', dateLabel: '', dateText: '', isToday: true,
     today: '',

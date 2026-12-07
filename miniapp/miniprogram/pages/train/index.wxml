@@ -1,3 +1,12 @@
+<block>  <!-- 吸顶收缩：滚动 24px 后浮出细条（标题 + 计划 / 添加） -->
+  <view class="topbar" style="display: {{__stuck ? 'flex' : 'none'}}">
+    <text class="tb-t">{{barDate}}</text>
+    <view class="tb-r">
+      <view class="tb-btn" catchtap="openPlan">计划</view>
+      <view class="tb-btn solid" catchtap="openAddSheet">添加</view>
+    </view>
+  </view>
+
 <view class="page">
   <view class="head">
     <view class="datebar">
@@ -386,3 +395,4 @@
 />
 
 
+</block>

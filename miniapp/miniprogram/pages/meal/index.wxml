@@ -57,6 +57,12 @@
       />
     </block>
 
+    <!-- 空态引导：没有照片、没有识别结果时，说明这页怎么用 -->
+    <view class="meal-guide" wx:if="{{!items.length && !hasShot && !err}}">
+      <text class="mg-t">两种记法</text>
+      <text class="mg-s">拍一张餐盘，AI 认菜给克数与宏量；或者直接写「米饭一碗 / 鸡胸 120g」，确认后再保存。</text>
+    </view>
+
     <!-- 错误兜底 -->
     <view class="fail" wx:if="{{err}}">
       <text class="fail-t">{{err}}</text>

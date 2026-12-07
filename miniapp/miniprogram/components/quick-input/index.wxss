@@ -1,80 +1,86 @@
 /* 宿主节点铺满：自定义组件默认是行内盒子，不声明会缩成内容宽 */
 :host { display: block; width: 100%; }
 
-/* 快速输入卡：记录页 / 饮食页 / 以后任何「写一句话」入口共用。
-   一套 token：卡 radius 16、padding 16、1rpx #EEF1F0 边无阴影；
-   主操作右下实心胶囊（h 34 / padding 0 18 / radius 17），次要操作 ghost 小胶囊（h 30 / 1rpx 描边）。 */
+/* 快速输入卡：记录页 / 饮食页共用同一套尺寸 */
 .qk-wrap { width: 100%; box-sizing: border-box; }
 
 .qk-card {
-  background: #fff;
-  border: 1rpx solid #EEF1F0;
-  border-radius: 32rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #EDF0EF;
+  border-radius: 24rpx;
   padding: 32rpx;
   box-sizing: border-box;
 }
 
-/* 输入区：只留占位符，不设标题；最小高 88 */
+/* 输入区：只留占位符 */
 .qk-input {
   width: 100%;
-  min-height: 176rpx;
-  font-size: 30rpx;
+  min-height: 168rpx;
+  font-size: 28rpx;
   line-height: 1.6;
-  color: #14181A;
+  color: #1A2321;
   box-sizing: border-box;
 }
-.qk-ph { color: #A9B3AF; font-size: 30rpx; }
+.qk-ph { color: #9AA5A1; font-size: 28rpx; }
 
-/* 可选提示行（如「这句像训练 · 转成训练」），不占操作行 */
+/* 可选提示行（如「这句像训练 · 转成训练」） */
 .qk-hint {
   margin-top: 16rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   line-height: 1.5;
-  color: #0E8677;
+  color: #0E8A7C;
 }
 
 .qk-bar {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin-top: 20rpx;
+  margin-top: 24rpx;
 }
-.qk-ghosts { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; }
-.qk-ghost {
-  height: 60rpx;
-  line-height: 58rpx;
-  padding: 0 20rpx;
-  box-sizing: border-box;
-  border: 1rpx solid #E3E8E6;
-  border-radius: 30rpx;
-  background: #fff;
-  font-size: 22rpx;
-  color: #5B6461;
-}
-.qk-ghost.on { color: #0E8677; border-color: #0E8677; background: #F1FAF8; }
-.qk-ghost:active { background: #F2F6F5; }
+.qk-ghosts { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 12rpx; }
 
-/* 主操作：固定实心胶囊，禁止通栏 */
+/* 次操作：ghost 胶囊 64 高 */
+.qk-ghost {
+  height: 64rpx;
+  line-height: 60rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  border: 2rpx solid #DDE3E1;
+  border-radius: 999rpx;
+  background: #FFFFFF;
+  font-size: 24rpx;
+  color: #5B6B67;
+  transition: background 150ms cubic-bezier(.2,.8,.2,1), transform 150ms cubic-bezier(.2,.8,.2,1), border-color 150ms ease;
+}
+.qk-ghost.on { color: #12A594; border-color: #12A594; background: #E6F5F2; font-weight: 600; }
+.qk-ghost:active { background: #F2F5F4; transform: scale(0.97); }
+
+/* 主操作：实心胶囊 88 高 */
 .qk-main {
   flex: none;
-  height: 68rpx;
-  line-height: 68rpx;
-  padding: 0 36rpx;
-  border-radius: 34rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 48rpx;
+  border-radius: 999rpx;
   background: #12A594;
-  color: #fff;
-  font-size: 26rpx;
+  color: #FFFFFF;
+  font-size: 30rpx;
   font-weight: 600;
+  transition: background 150ms cubic-bezier(.2,.8,.2,1), transform 150ms cubic-bezier(.2,.8,.2,1);
 }
-.qk-main:active { background: #0E8677; }
-.qk-main.off { background: #DCE3E1; color: #fff; }
+.qk-main:active { background: #0E8A7C; transform: scale(0.98); }
+.qk-main.off { background: #DDE3E1; color: #FFFFFF; }
 
-/* 辅助说明：卡外 12px 灰字，一行 */
+/* 辅助说明：卡外灰字，一行 */
 .qk-tip {
   display: block;
   margin-top: 24rpx;
   padding: 0 8rpx;
   font-size: 24rpx;
   line-height: 1.5;
-  color: #A9B3AF;
+  color: #9AA5A1;
 }
+
+/* UI 2.0：输入聚焦 → 卡片描边转主色（bindfocus/bindblur 驱动，不依赖 :focus） */
+.qk-card { transition: border-color 150ms cubic-bezier(.2,.8,.2,1); }
+.qk-card.m-focus { border-color: #12A594; }

@@ -1,25 +1,226 @@
+/* ============================================================
+   SelfAgent · UI 2.0 设计系统
+   只放 token 与通用原语；页面自己的版式写在各自 wxss 末尾的
+   「UI 2.0」段里。颜色只用下面这一组，禁止渐变与阴影。
+   ============================================================ */
 page {
-  --bg: #F5F7F7;
-  --panel: #FFFFFF;
-  --tx: #14181A;
-  --tx2: #5B6461;
-  --tx3: #8A9490;
-  --line: #E3E8E6;
-  --accent: #12A594;
-  --accent-2: #3DDCBF;
-  --danger: #E06E78;
-  --warning: #E3B341;
-  background: var(--bg);
-  color: var(--tx);
+  /* 色彩 */
+  --c-primary: #12A594;
+  --c-primary-deep: #0E8A7C;
+  --c-primary-soft: #E6F5F2;
+  --c-bg: #F5F6F5;
+  --c-card: #FFFFFF;
+  --c-text: #1A2321;
+  --c-text-2: #5B6B67;
+  --c-text-3: #9AA5A1;
+  --c-line: #EDF0EF;
+  --c-danger: #D9534F;
+  --c-success: #2E9E6B;
+  --c-warn: #E8A33D;
+  --c-dark: #12201D;
+
+  /* 圆角 / 间距（8rpx 网格） */
+  --r-card: 24rpx;
+  --r-pill: 999rpx;
+  --pad-page: 32rpx;
+  --pad-card: 32rpx;
+  --gap-card: 24rpx;
+
+  /* 动效 */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 150ms;
+  --t-mid: 250ms;
+  --t-slow: 350ms;
+
+  background: var(--c-bg);
+  color: var(--c-text);
   font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
-  --r-card: 18rpx;
-  --gap: 24rpx;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* 卡片：白底、24 圆角、1rpx 描边、无阴影 */
 .card {
-  background: var(--panel);
+  background: var(--c-card);
+  border: 1rpx solid var(--c-line);
   border-radius: var(--r-card);
-  padding: 28rpx;
+  padding: var(--pad-card);
 }
 
-.muted { color: var(--tx3); font-size: 24rpx; }
+/* 数字统一等宽，读数不跳 */
+.num,
+.kv,
+.hlc-v,
+.cta-t,
+.v {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* 主按钮：实心、88 高、全圆角 */
+.ui-btn {
+  height: 88rpx;
+  border-radius: var(--r-pill);
+  background: var(--c-primary);
+  color: #FFFFFF;
+  font-size: 30rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.ui-btn:active {
+  transform: scale(0.98);
+  background: var(--c-primary-deep);
+}
+
+/* 次按钮：白底描边 */
+.ui-btn.ghost {
+  background: var(--c-card);
+  color: var(--c-text);
+  border: 2rpx solid #DDE3E1;
+}
+
+.ui-btn.ghost:active { background: #F2F5F4; }
+
+/* 文字按钮 */
+.ui-link {
+  font-size: 26rpx;
+  color: var(--c-primary);
+}
+
+/* 胶囊：未选白底描边，选中主色浅底 */
+.ui-chip {
+  height: 56rpx;
+  padding: 0 24rpx;
+  border-radius: var(--r-pill);
+  border: 1rpx solid #DDE3E1;
+  background: var(--c-card);
+  color: var(--c-text-2);
+  font-size: 24rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.ui-chip.on {
+  background: var(--c-primary-soft);
+  border-color: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-weight: 600;
+}
+
+/* 列表行：≥96 高，分割线只在行间 */
+.ui-row {
+  display: flex;
+  align-items: center;
+  min-height: 96rpx;
+  gap: 20rpx;
+  border-bottom: 1rpx solid var(--c-line);
+}
+
+.ui-row:last-child { border-bottom: none; }
+.ui-row-t { flex: 1; min-width: 0; font-size: 28rpx; color: var(--c-text); }
+.ui-row-s { font-size: 24rpx; color: var(--c-text-3); }
+.ui-row-a { font-size: 26rpx; color: var(--c-text-3); }
+
+/* 空态：一句话 + 一个动作 */
+.ui-empty {
+  padding: 120rpx 48rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
+  text-align: center;
+}
+
+.ui-empty-t { font-size: 28rpx; color: var(--c-text-2); }
+.ui-empty-s { font-size: 24rpx; color: var(--c-text-3); line-height: 1.6; }
+
+/* 页面进入：内容淡入上移 */
+@keyframes uiFadeUp {
+  from { opacity: 0; transform: translateY(12rpx); }
+  to { opacity: 1; transform: none; }
+}
+
+.page { animation: uiFadeUp 150ms var(--ease) both; }
+
+.muted { color: var(--c-text-3); font-size: 24rpx; }
+
+/* ---- 折叠：高度动画（原 wx:if 整块替换改为常驻容器 + max-height 过渡） ---- */
+.fold {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 320ms cubic-bezier(.2,.8,.2,1), opacity 220ms cubic-bezier(.2,.8,.2,1);
+}
+.fold.open { max-height: 1600rpx; opacity: 1; }
+.fold:not(.open) {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-top-width: 0 !important;
+}
+
+/* ---- input 聚焦：容器高亮（无焦点内元素时保持中性） ---- */
+.fld-focus:focus-within,
+.in-focus:focus-within {
+  border-color: #12A594 !important;
+  background: #FFFFFF !important;
+}
+/* input 聚焦：原生 input 的 :focus 在 WebView 里生效；父容器用 :focus-within 兜底 */
+input:focus,
+textarea:focus {
+  border-color: #12A594 !important;
+  box-shadow: 0 0 0 2rpx rgba(18, 165, 148, 0.35) !important;
+}
+.qwrap:focus-within .q,
+.demo-box:focus-within video {
+  border-color: #12A594 !important;
+}
+/* ---- 吸顶收缩条：滚动后浮出（fixed 常驻，display 切换 + 入场动画） ---- */
+.topbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 0 32rpx;
+  box-sizing: border-box;
+  background: rgba(245, 246, 245, 0.96);
+  border-bottom: 1rpx solid var(--c-line);
+  z-index: 60;
+}
+.topbar { animation: barIn 150ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes barIn {
+  from { opacity: 0; transform: translateY(-100%); }
+  to { opacity: 1; transform: none; }
+}
+.tb-t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.tb-r { display: flex; align-items: center; gap: 12rpx; flex: none; }
+.tb-btn {
+  height: 56rpx;
+  line-height: 56rpx;
+  padding: 0 22rpx;
+  border-radius: var(--r-pill);
+  font-size: 24rpx;
+  color: var(--c-primary);
+  background: var(--c-white);
+}
+.tb-btn:active { transform: scale(0.96); }
+.tb-btn.solid { background: var(--c-primary); color: #FFFFFF; }

@@ -65,8 +65,8 @@
       <text class="shx" bindtap="close">关闭</text>
     </view>
     <view class="d-media">
-      <video wx:if="{{detail.clipID}}" id="dvideo" class="d-media-in" src="{{detail.clipID}}" poster="{{detail.fileID}}" muted loop autoplay playsinline object-fit="cover" show-center-play-btn="{{false}}" binderror="onClipErr" />
-      <image wx:elif="{{detail.fileID}}" class="d-media-in" src="{{detail.fileID}}" mode="aspectFill" />
+      <video wx:if="{{detail.clipID}}" id="dvideo" class="d-media-in" src="{{detail.clipID}}" poster="{{detail.fileID}}" muted loop autoplay playsinline object-fit="contain" show-center-play-btn="{{false}}" binderror="onClipErr" />
+      <image wx:elif="{{detail.fileID}}" class="d-media-in" src="{{detail.fileID}}" mode="aspectFit" />
       <view wx:else class="d-media-in ph"><text class="phn">{{detail.n[0]}}</text></view>
     </view>
     <view class="tags"><text class="tg">{{detail.p}}</text><text class="tg">{{detail.e || '自重'}}</text><text class="tg" wx:if="{{detail.t}}">{{detail.t}}</text></view>

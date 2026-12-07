@@ -41,22 +41,22 @@
 }
 
 .d-tags { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 14rpx; flex: none; }
-.tag { padding: 6rpx 16rpx; border-radius: 20rpx; background: #EEF4F2; color: #3F4B47; font-size: 21rpx; height: 34rpx; line-height: 34rpx; }
+.tag { padding: 6rpx 16rpx; border-radius: 20rpx; background: #EEF4F2; color: #3F4B47; font-size: 24rpx; height: 34rpx; line-height: 34rpx; }
 .tag.alias { background: #FFF3D6; color: #96660F; }
 
 .d-title-row { display: flex; align-items: center; gap: 12rpx; margin-top: 12rpx; flex: none; }
 .d-title { display: block; margin-top: 0; font-size: 32rpx; font-weight: 600; color: #14181A; }
-.cbadge { padding: 2rpx 10rpx; border-radius: 8rpx; background: rgba(232, 169, 61, .1); color: #E8A93D; font-size: 22rpx; line-height: 30rpx; flex: none; }
+.cbadge { padding: 2rpx 10rpx; border-radius: 8rpx; background: rgba(232, 169, 61, .1); color: #E8A93D; font-size: 24rpx; line-height: 30rpx; flex: none; }
 
 /* 计组方式 */
 .cmode { display: flex; gap: 12rpx; margin-top: 12rpx; }
 .cm-opt { flex: 1; height: 68rpx; line-height: 68rpx; text-align: center; border-radius: 12rpx; background: #F4F7F6; color: #5E6C67; font-size: 25rpx; }
 .cm-opt.on { background: #FFF3D6; color: #96660F; font-weight: 600; }
-.cm-hint { display: block; margin-top: 10rpx; font-size: 21rpx; color: #A9B3AF; }
+.cm-hint { display: block; margin-top: 10rpx; font-size: 24rpx; color: #A9B3AF; }
 .cform { margin-top: 10rpx; }
 .cf-row { display: flex; align-items: center; gap: 18rpx; padding: 8rpx 0; }
 .cf-l { width: 64rpx; font-size: 24rpx; color: #5E6C67; flex: none; }
-.cf-hint { font-size: 22rpx; color: #A9B3AF; }
+.cf-hint { font-size: 24rpx; color: #A9B3AF; }
 .stepper { display: flex; align-items: center; gap: 10rpx; }
 .st-btn { width: 60rpx; height: 60rpx; line-height: 58rpx; text-align: center; border-radius: 12rpx; background: #F4F7F6; color: #14181A; font-size: 30rpx; }
 .st-v { min-width: 96rpx; text-align: center; font-size: 28rpx; font-weight: 600; color: #14181A; }
@@ -67,9 +67,9 @@
 .d-sec { margin-top: 14rpx; font-size: 25rpx; font-weight: 600; color: #14181A; }
 .d-steps { margin-top: 10rpx; }
 .d-step { display: flex; gap: 14rpx; padding: 8rpx 0; }
-.d-idx { width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center; border-radius: 50%; background: #EEF4F2; color: #12A594; font-size: 19rpx; flex: none; margin-top: 4rpx; }
+.d-idx { width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center; border-radius: 50%; background: #EEF4F2; color: #12A594; font-size: 24rpx; flex: none; margin-top: 4rpx; }
 .d-txt { flex: 1; font-size: 24rpx; color: #454F4C; line-height: 1.55; }
-.d-none { display: block; margin-top: 10rpx; font-size: 23rpx; color: #A9B3AF; }
+.d-none { display: block; margin-top: 10rpx; font-size: 24rpx; color: #A9B3AF; }
 
 .d-btns { display: flex; gap: 16rpx; margin-top: 14rpx; flex: none; }
 .d-btn { flex: 1; height: 88rpx; line-height: 88rpx; text-align: center; border-radius: 44rpx; font-size: 27rpx; }

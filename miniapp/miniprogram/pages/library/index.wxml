@@ -1,4 +1,10 @@
+<block>  <!-- 吸顶收缩：滚动 24px 后浮出细条 -->
+  <view class="topbar" style="display: {{__stuck ? 'flex' : 'none'}}">
+    <text class="tb-t">动作库</text>
+  </view>
+
 <view class="page">
+
   <view class="learnhint" wx:if="{{learn && coach}}">
     <text class="lh-t">随便看看——收藏喜欢的，训练时直接用</text>
     <text class="lh-x" bindtap="dismissCoach">知道了</text>
@@ -6,7 +12,7 @@
 
   <view class="bar">
     <view class="qwrap">
-      <input class="q" value="{{q}}" bindinput="onInput" focus="{{autoFocus}}" placeholder="✦ 搜动作、部位或器械，如「只有哑铃练胸」" confirm-type="search" />
+      <input class="q {{qFocus ? 'on' : ''}}" value="{{q}}" bindinput="onInput" focus="{{autoFocus}}" bindfocus="onQF" bindblur="onQB" placeholder="✦ 搜动作、部位或器械，如「只有哑铃练胸」" confirm-type="search" />
       <text class="cam" bindtap="takePhoto">📷</text>
     </view>
     <view class="fav {{favOnly ? 'on' : ''}}" bindtap="toggleFavView">★</view>
@@ -95,8 +101,8 @@
     <view class="sheet-scroll">
       <view class="d-top">
         <view class="d-media">
-          <video wx:if="{{detail.clipID}}" id="dvideo" class="d-media-in" src="{{detail.clipID}}" poster="{{detail.fileID}}" muted loop autoplay playsinline object-fit="cover" show-center-play-btn="{{false}}" binderror="onClipErr" bindloadedmetadata="onClipReady" />
-          <image wx:if="{{detail.fileID && !clipReady}}" class="d-media-in poster" src="{{detail.fileID}}" mode="aspectFill" data-id="{{detail.id}}" binderror="thumbErr" />
+          <video wx:if="{{detail.clipID}}" id="dvideo" class="d-media-in" src="{{detail.clipID}}" poster="{{detail.fileID}}" muted loop autoplay playsinline object-fit="contain" show-center-play-btn="{{false}}" binderror="onClipErr" bindloadedmetadata="onClipReady" />
+          <image wx:if="{{detail.fileID && !clipReady}}" class="d-media-in poster" src="{{detail.fileID}}" mode="aspectFit" data-id="{{detail.id}}" binderror="thumbErr" />
           <view wx:if="{{!detail.fileID && !detail.clipID}}" class="d-media-in ph" data-id="{{detail.id}}" catchtap="retryImg">
             <text class="phn">{{detail.n[0]}}</text>
             <view wx:if="{{detail.canRetry}}" class="phr dphr">↻ 刷新图片</view>
@@ -146,3 +152,4 @@
     </view>
   </view>
 </view>
+</block>

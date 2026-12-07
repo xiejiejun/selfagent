@@ -5,7 +5,7 @@
       <view class="prog-bar"><view class="prog-in" style="width: {{pct}}%"></view></view>
       <text class="prog-t">{{doneTotal || 0}}/{{total}} 动作 · {{setsDoneAll || 0}}/{{setsTotalAll || 0}} 组 {{setsPct || 0}}%</text>
     </view>
-    <text class="quit skip-ic" wx:if="{{stage !== 'finish'}}" bindtap="skipItem" aria-label="跳过这个动作">⏭</text>
+    <text class="quit skip-ic" wx:if="{{stage !== 'finish'}}" bindtap="skipItem" aria-label="跳过这个动作">跳过</text>
   </view>
 
   <view class="qbar">

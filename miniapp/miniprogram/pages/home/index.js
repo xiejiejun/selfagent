@@ -15,6 +15,11 @@ const journal = require('../../libs/journal');
 const REVIEW_SEEN = 'selfagent_review_seen';
 
 Page({
+  onPageScroll(e) {
+    const s = e.scrollTop > 24 ? 1 : 0;
+    if (s !== this.data.__stuck) this.setData({ __stuck: s });
+  },
+
   data: {
     todayLabel: '',
     today: { n: 0, done: 0, total: 0, volume: 0, cardioMin: 0 },

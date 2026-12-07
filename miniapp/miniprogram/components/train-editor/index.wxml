@@ -27,7 +27,7 @@
           </view>
           <text class="demo-arrow {{demoOpen ? 'up' : ''}}">›</text>
         </view>
-        <view class="demo-panel" wx:if="{{demoOpen}}">
+        <view class="demo-panel fold {{demoOpen ? 'open' : ''}}">
           <view class="demo-box">
             <video wx:if="{{demoClip}}" class="demo-media" src="{{demoClip}}" autoplay loop muted playsinline object-fit="contain" show-center-play-btn="{{false}}" binderror="onDemoErr" />
             <view wx:else class="demo-media ph">

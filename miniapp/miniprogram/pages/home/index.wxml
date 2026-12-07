@@ -1,4 +1,10 @@
+<block>  <!-- 吸顶收缩：滚动 24px 后顶部浮出细条，大标题降档让位 -->
+  <view class="topbar" style="display: {{__stuck ? 'flex' : 'none'}}">
+    <text class="tb-t">{{headLine}}</text>
+  </view>
+
 <view class="page">
+
   <view class="head">
     <text class="hs">{{headLine}}</text>
   </view>
@@ -89,7 +95,7 @@
         <text class="rv-sum">{{review.say}}</text>
         <text class="rv-a">{{rvOpen ? '收起' : '展开'}} {{rvOpen ? '⌃' : '⌄'}}</text>
       </view>
-      <block wx:if="{{rvOpen}}">
+      <view class="fold {{rvOpen ? 'open' : ''}}">
         <view class="rv-grid">
           <view class="rv-c" wx:for="{{review.cells}}" wx:key="l">
             <text class="rv-v">{{item.v}}</text>
@@ -104,7 +110,7 @@
           <view class="rvb" bindtap="shareReview">生成分享图</view>
           <view class="rvb ghost" bindtap="hideReview">收起</view>
         </view>
-      </block>
+      </view>
       <canvas type="2d" id="rvCv" class="rv-cv"></canvas>
     </view>
   </block>
@@ -158,3 +164,4 @@
   bind:confirm="onEditorConfirm"
   bind:delete="onEditorDelete"
 />
+</block>

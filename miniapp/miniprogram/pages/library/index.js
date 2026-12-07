@@ -29,6 +29,14 @@ function trainExtraMine(hist) {
 }
 
 Page({
+  onQF() { this.setData({ qFocus: 1 }); },
+  onQB() { this.setData({ qFocus: 0 }); },
+
+  onPageScroll(e) {
+    const s = e.scrollTop > 24 ? 1 : 0;
+    if (s !== this.data.__stuck) this.setData({ __stuck: s });
+  },
+
   data: {
     q: '',
     part: '全部',

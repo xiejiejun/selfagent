@@ -59,7 +59,7 @@
   padding: 0 8rpx;
   height: 28rpx;
   line-height: 28rpx;
-  font-size: 18rpx;
+  font-size: 24rpx;
   color: #14181A;
   background: #3DDCBF;
   border-radius: 14rpx;
@@ -159,7 +159,7 @@
 }
 .tc-i { font-size: 26rpx; }
 .tc-t { font-size: 24rpx; color: #14181A; font-weight: 600; }
-.tc-s { flex: 1; font-size: 19rpx; color: #98A29F; }
+.tc-s { flex: 1; font-size: 24rpx; color: #98A29F; }
 .tc-a { font-size: 24rpx; color: #C2CAC7; }
 
 .sh-btns {
@@ -188,7 +188,7 @@
 .score-row { display: flex; align-items: center; margin-top: 18rpx; }
 .score-l { width: 72rpx; font-size: 24rpx; color: #5B6461; }
 .dots { flex: 1; display: flex; gap: 14rpx; }
-.dot { width: 56rpx; height: 56rpx; line-height: 56rpx; text-align: center; border-radius: 50%; background: #F0F4F3; color: #8A9490; font-size: 22rpx; }
+.dot { width: 56rpx; height: 56rpx; line-height: 56rpx; text-align: center; border-radius: 50%; background: #F0F4F3; color: #8A9490; font-size: 24rpx; }
 .dot.on { background: #12A594; color: #fff; }
 
 /* 滑条 + 档位文案 */
@@ -199,8 +199,8 @@
 .score-num { font-size: 38rpx; line-height: 1; font-weight: 700; color: #CBD4D1; }
 .score-num.on { color: #0F8C7E; }
 .score-num.m.on { color: #6D5FA8; }
-.score-u { font-size: 18rpx; color: #B6BEBB; }
-.score-w { font-size: 23rpx; color: #98A29F; margin-left: 6rpx; }
+.score-u { font-size: 24rpx; color: #B6BEBB; }
+.score-w { font-size: 24rpx; color: #98A29F; margin-left: 6rpx; }
 .score-w.on { color: #0F8C7E; font-weight: 600; }
 .score-w.m.on { color: #6D5FA8; font-weight: 600; }
 .score-s { margin: 0; padding: 0 4rpx; }
@@ -211,7 +211,7 @@
   height: 60rpx;
   line-height: 60rpx;
   text-align: center;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #A2ACA8;
   background: #F7FAF9;
   border: 1rpx solid #EEF2F0;
@@ -231,5 +231,37 @@
   background: #F2F8F6;
   border-radius: 12rpx;
 }
-.prev-k { font-size: 19rpx; color: #0F8C7E; }
-.prev-v { font-size: 22rpx; color: #14181A; font-weight: 600; }
+.prev-k { font-size: 24rpx; color: #0F8C7E; }
+.prev-v { font-size: 24rpx; color: #14181A; font-weight: 600; }
+/* ================= UI 2.0：悬浮球 ================= */
+.orb {
+  background: var(--c-primary, #12A594);
+  box-shadow: 0 10rpx 28rpx rgba(18, 165, 148, 0.28);
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 150ms ease, background 150ms ease;
+}
+.orb:active { transform: scale(1.05); }
+.orb.is-focus { background: #12201D; box-shadow: 0 10rpx 28rpx rgba(18, 32, 29, 0.28); }
+.orb.is-sum { background: #E8A33D; box-shadow: 0 10rpx 28rpx rgba(232, 163, 61, 0.28); }
+.orb-ch { font-size: 34rpx; font-weight: 600; color: #FFFFFF; }
+.orb-badge {
+  font-size: 24rpx;
+  line-height: 30rpx;
+  height: 32rpx;
+  min-width: 40rpx;
+  color: #12201D;
+  background: #FFFFFF;
+  border-radius: 999rpx;
+}
+.orb-menu {
+  border-radius: 24rpx;
+  box-shadow: 0 10rpx 28rpx rgba(18, 32, 29, 0.12);
+  border: 1rpx solid #EDF0EF;
+}
+.mopt { font-size: 24rpx; border-radius: 999rpx; color: #5B6B67; background: #F5F7F6; }
+.mopt.on { color: #FFFFFF; background: #12A594; }
+.sheet { border-radius: 24rpx 24rpx 0 0; }
+.sh-t { font-size: 36rpx; font-weight: 600; color: #1A2321; }
+.ta { border-radius: 16rpx; font-size: 28rpx; background: #F5F7F6; }
+.sh-btn { height: 88rpx; line-height: 88rpx; border-radius: 999rpx; font-size: 30rpx; background: #12A594; }
+.sh-btn.ghost { border: 2rpx solid #DDE3E1; background: #FFFFFF; color: #1A2321; }
+.tc-s { font-size: 24rpx; color: #9AA5A1; }

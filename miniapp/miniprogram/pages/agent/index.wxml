@@ -61,7 +61,7 @@
       <text class="ev-t">依据 {{hiTrain.ev.length}} 条</text>
       <text class="ev-a">{{openIns === 0 ? '收起' : '展开'}}</text>
     </view>
-    <view class="ev" wx:if="{{openIns === 0 && hiTrain.ev.length}}">
+    <view class="ev fold {{openIns === 0 && hiTrain.ev.length ? 'open' : ''}}">
       <view class="ev-row" wx:for="{{hiTrain.ev}}" wx:for-item="ev" wx:key="t">
         <text class="ev-k">{{ev.t}}</text>
         <text class="ev-v">{{ev.v}}</text>
@@ -156,7 +156,7 @@
           <text class="ev-t">依据 {{item.ev.length}} 条</text>
           <text class="ev-a">{{openIns === item.i ? '收起' : '展开'}}</text>
         </view>
-        <view class="ev" wx:if="{{openIns === item.i && item.ev.length}}">
+        <view class="ev fold {{openIns === item.i && item.ev.length ? 'open' : ''}}">
           <view class="ev-row" wx:for="{{item.ev}}" wx:for-item="ev" wx:key="t">
             <text class="ev-k">{{ev.t}}</text>
             <text class="ev-v">{{ev.v}}</text>

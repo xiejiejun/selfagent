@@ -1,42 +1,42 @@
 .strip {
   display: flex;
-  gap: 10rpx;
+  gap: 16rpx;
   width: 100%;
   box-sizing: border-box;
 }
 
 .cell {
-  /* width:0 + flex-grow：四格强制等分，内容再长也不会把格子撑出屏幕 */
   flex: 1 1 0;
   width: 0;
   min-width: 0;
   overflow: hidden;
-  background: #fff;
-  border-radius: 16rpx;
-  padding: 18rpx 16rpx 16rpx;
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 24rpx 24rpx 22rpx;
   box-sizing: border-box;
+  border: 1rpx solid #EDF0EF;
 }
 
 /* 数字是主角：细体 + 等宽数字，避免跳动 */
 .v {
   display: block;
-  font-size: 46rpx;
+  font-size: 48rpx;
   line-height: 1.05;
   font-weight: 300;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
-  letter-spacing: -.03em;
-  color: #14181A;
+  letter-spacing: -.02em;
+  color: #1A2321;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: clip;
 }
 .l {
   display: block;
-  margin-top: 8rpx;
-  font-size: 19rpx;
+  margin-top: 10rpx;
+  font-size: 24rpx;
   line-height: 1.3;
-  color: #8A9490;
+  color: #9AA5A1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -46,31 +46,40 @@
   align-items: center;
   gap: 8rpx;
   margin-top: 8rpx;
-  min-height: 22rpx;
+  min-height: 28rpx;
 }
 .n {
-  font-size: 18rpx;
+  font-size: 24rpx;
   line-height: 1.3;
-  color: #A9B3AF;
+  color: #9AA5A1;
 }
-.d { font-size: 18rpx; line-height: 1.3; color: #12A594; }
-.d.up { color: #12A594; }
-.d.down { color: #E06E78; }
-.d.flat { color: #A9B3AF; }
+.d { font-size: 24rpx; line-height: 1.3; color: #12A594; }
+.d.up { color: #2E9E6B; }
+.d.down { color: #D9534F; }
+.d.flat { color: #9AA5A1; }
 
-/* 4 格（概览/训练）26px 量级；零值弱化成灰，不抢视线 */
-.lg .cell { padding: 22rpx 18rpx 18rpx; }
-.lg .v { font-size: 52rpx; font-weight: 250; }
-.lg .l { font-size: 20rpx; margin-top: 10rpx; }
+/* 4 格（概览/训练） */
+.lg .cell { padding: 26rpx 24rpx 24rpx; }
+.lg .v { font-size: 52rpx; font-weight: 300; }
+.lg .l { font-size: 24rpx; margin-top: 10rpx; }
 
-/* 零值：数字转灰、标签同色，冷启动不做四个大零 */
-.zero .v { color: #C3CCC8; }
-.zero .l { color: #A9B3AF; }
-.zero .n { color: #B6BEBB; }
+/* 零值：数字转弱，冷启动不做四个大零 */
+.zero .v { color: #C6CFCB; }
+.zero .l { color: #9AA5A1; }
+.zero .n { color: #9AA5A1; }
 
 /* 6 格（首页）保持紧凑 */
-.six { gap: 8rpx; }
-.six .cell { padding: 14rpx 10rpx; border-radius: 14rpx; }
+.six { gap: 12rpx; }
+.six .cell { padding: 18rpx 16rpx; border-radius: 20rpx; }
 .six .v { font-size: 40rpx; }
-.six .l { font-size: 18rpx; margin-top: 4rpx; }
+.six .l { font-size: 24rpx; margin-top: 6rpx; }
 .six .meta { margin-top: 4rpx; }
+
+/* 四格概览：2×2，标签不断行 */
+.strip.lg { flex-wrap: wrap; gap: 16rpx; }
+.lg .cell { flex: 1 1 calc(50% - 8rpx); width: auto; padding: 28rpx; }
+.lg .v { font-size: 48rpx; }
+.lg .l { font-size: 24rpx; letter-spacing: 0; }
+/* 2×2 时：副标题压成一行，不把卡片撑高 */
+.lg .meta { flex-wrap: nowrap; overflow: hidden; }
+.lg .d, .lg .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

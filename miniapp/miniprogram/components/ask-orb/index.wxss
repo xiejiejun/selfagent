@@ -63,3 +63,14 @@
   70%  { transform: scale(1.9); opacity: 0; }
   100% { transform: scale(1.9); opacity: 0; }
 }
+
+/* ================= UI 2.0：问 AI 球 ================= */
+.ao {
+  background: #12A594;
+  box-shadow: 0 10rpx 28rpx rgba(18, 165, 148, 0.28);
+  transition: transform 150ms cubic-bezier(.2,.8,.2,1), background 150ms ease;
+}
+.ao:active { transform: scale(1.05); }
+.ao.pressing { transform: scale(.95); }
+.ao-ch { color: #FFFFFF; }
+.ao-dot .ao-core, .ao-dot .ao-ring { background: #FFFFFF; }
