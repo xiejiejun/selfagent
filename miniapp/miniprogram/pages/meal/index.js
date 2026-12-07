@@ -160,7 +160,13 @@ Page({
       this.setData({ hint: '识别食物…' });
       router.resolveItems([], { image: path }).then(list => {
         if (!list.length) {
-          this.fail(list.error || '没认出食物，换个角度再拍，或用文字记');
+          const err = String(list.error || '');
+          // 次数用完是用户侧的硬限制，不再偷偷换通道
+          if (/次数用完/.test(err)) { this.fail(err); return; }
+          // 视觉不可用（没配模型/超时/格式异常）→ 退回 1.1.2 的整体估算，别让拍照变成死路
+          this._visionDown = err || '视觉识别不可用';
+          this.setData({ hint: '视觉识别不可用，改用整体估算…' });
+          this.toBase64(path);
           return;
         }
         if (hash && flags.on('visionCache')) {
@@ -272,7 +278,8 @@ Page({
     const chooseCount = items.filter(x => x.needsChoice).length;
     const estCount = items.filter(x => x.est).length;
     let tip = '';
-    if (cached) tip = '同一张照片用过缓存，没重复请求';
+    if (this._visionDown) { tip = '这次没认出具体食材，已改用整体估算'; this._visionDown = ''; }
+    else if (cached) tip = '同一张照片用过缓存，没重复请求';
     else if (fixed) tip = '有两项数值对不上，已让 AI 复核一次';
     else if (chooseCount) tip = '有 ' + chooseCount + ' 项有多家候选，点一下选具体品牌';
     else if (estCount) tip = '标「估算」的项准确度较低，可点开改克数';

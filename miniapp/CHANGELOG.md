@@ -12,6 +12,7 @@
   - 品牌项没公开宏量（如瑞纳冰巧克力缺碳水）只给热量并标待确认；模型估的热量不许覆盖品牌官方值。
   - 多候选（「鸡腿堡」有 5 家）弹选择，不自动选；有候选没选、或热量仍为 0 时禁止保存。
   - `libs/flags.js` 7 个开关，`safeMode()` 一键回退；关 `visionDetect` 拍照回旧流程。
+  - `visionDetect` 没配环境变量时改调已有的 `aiProxy`，默认零配置；视觉不可用自动退回整体估算，拍照不成死路。
   - `food.parseText` 修「巧克力」被当成「克」删成「巧力」的老 bug（只摘「数字+单位」）。
   - `actions.addMeal` 不再把缺失宏量写成 0，新增 `source/label/labelKey/needConfirm` 落在 `meta.items`，events 顶层结构未动。
 - 验证：`node --check` 全部改动 js；路由桩测（米饭一碗 234kcal/计算值、麦辣鸡腿堡 570kcal/品牌参考、鸡腿堡 5 候选、瑞纳冰 380kcal 仅热量、牛腩炖土豆 420kcal/估算、秘制烤鱼数值不自洽被拦、关 brandLib/llmFallback 各自生效）；页面桩测（候选拦截保存、选完候选落库、改克数重算、老记录渲染补算且存储未改写）；开发者工具 `cli open` 编译通过。

@@ -81,10 +81,8 @@ flags.setAll({ brandLib: false, llmFallback: false });
 
 1. 开发者工具里右键 `cloudfunctions/visionDetect` → 上传并部署（云端安装依赖）。`config.json` 已设 20s 超时。
 2. 云开发控制台 → 数据库，建两个集合：`vision_cache`、`vision_quota`，权限都设「仅创建者可读写」即可（云函数用管理员身份访问）。**不建也能跑**，代码对集合不存在做了 try/catch，只是缓存和限流不生效。
-3. 云函数环境变量（与 `aiProxy` 同一套）：
-   - `AI_BASE_URL`、`AI_API_KEY`：必填
-   - `AI_VISION_MODEL`：视觉模型名；不填则退回 `AI_MODEL`。**文本模型识别不了图，这时必须单独配 `AI_VISION_MODEL`**
-4. 未配置时返回 `nocfg`，前端提示「识别失败，可手动输入」，不阻塞记录。
+3. 环境变量（可选）：`visionDetect` 自己没配 `AI_BASE_URL/AI_API_KEY` 时，会自动改调已有的 `aiProxy` 云函数（它本来就配好了），所以**默认零配置即可跑**。想指定专门的视觉模型再在 `visionDetect` 上配 `AI_VISION_MODEL`（不配就用 `aiProxy` 的 `AI_MODEL`）。
+4. 视觉不可用（模型不支持图片 / 超时 / 返回格式异常）时：前端自动退回 1.1.2 的整体估算，只把提示写成「这次没认出具体食材，已改用整体估算」，拍照不会变成死路；每日 30 次用完则不再偷偷换通道，直接提示「明天再来」。
 
 成本与清理：图片识别完在客户端 `wx.cloud.deleteFile` 立刻删，云存储不会越堆越多；`vision_cache` 只存名字和置信度（几百字节），30 天过期字段 `exp` 已写入，需要时用定时触发器按 `exp < now` 清理。
 

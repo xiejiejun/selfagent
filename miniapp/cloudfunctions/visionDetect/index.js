@@ -163,23 +163,32 @@ exports.main = async (event) => {
   const key = process.env.AI_API_KEY;
   // 视觉单独一个模型名：AI_MODEL 是文本模型时不会误用；没配就退回 AI_MODEL
   const model = process.env.AI_VISION_MODEL || process.env.AI_MODEL;
-  if (!base || !key || !model) return { ok: false, code: 'nocfg', error: '视觉模型未配置' };
-
   const dataUrl = 'data:image/jpeg;base64,' + buf.toString('base64');
+  const visionMessages = [{
+    role: 'user',
+    content: [{ type: 'text', text: visionPrompt() }, { type: 'image_url', image_url: { url: dataUrl } }]
+  }];
+
+  // 本函数没配环境变量时，借 aiProxy（它已有 AI_BASE_URL/AI_API_KEY），零额外配置
+  if (!base || !key) {
+    try {
+      const r = await cloud.callFunction({
+        name: 'aiProxy',
+        data: { messages: visionMessages, model: model || '', max_tokens: 400, temperature: 0.1 }
+      });
+      const out = (r && r.result) || {};
+      if (!out.ok) return { ok: false, code: 'nocfg', error: '视觉模型未配置：' + (out.error || '') };
+      return finish(out.text, hash, q);
+    } catch (e) {
+      return { ok: false, code: 'nocfg', error: '视觉模型未配置' };
+    }
+  }
+
   let text = '';
   try {
     const r = await post(base.replace(/\/$/, '') + '/chat/completions',
       { Authorization: 'Bearer ' + key },
-      {
-        model,
-        messages: [{
-          role: 'user',
-          content: [{ type: 'text', text: visionPrompt() }, { type: 'image_url', image_url: { url: dataUrl } }]
-        }],
-        stream: false,
-        temperature: 0.1,
-        max_tokens: 400
-      },
+      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 400 },
       AI_TIMEOUT);
     text = (((r.choices || [])[0] || {}).message || {}).content || '';
   } catch (e) {
@@ -189,14 +198,19 @@ exports.main = async (event) => {
     return { ok: false, code: 'fail', error: '识别服务暂时不可用' };
   }
 
-  const j = extractJson(text);
-  if (!j) return { ok: false, code: 'format', error: '识别结果格式异常' };
-  if (j.isFood === false) return { ok: true, cached: false, items: [], notFood: true };
+  return finish(text, hash, q);
 
-  const items = sanitizeList(j);
-  if (!items.length) return { ok: true, cached: false, items: [], notFood: true };
+  // 统一收尾：解析 → 只留名字 → 写缓存 → 计次。两条调用通道（自带环境变量 / 借 aiProxy）共用
+  async function finish(raw, md5hash, quota) {
+    const j = extractJson(raw);
+    if (!j) return { ok: false, code: 'format', error: '识别结果格式异常' };
+    if (j.isFood === false) return { ok: true, cached: false, items: [], notFood: true };
 
-  if (useCache) await writeCache(hash, items);
-  if (useQuota) await bumpQuota(q.key, q.used);
-  return { ok: true, cached: false, items };
+    const items = sanitizeList(j);
+    if (!items.length) return { ok: true, cached: false, items: [], notFood: true };
+
+    if (useCache) await writeCache(md5hash, items);
+    if (useQuota) await bumpQuota(quota.key, quota.used);
+    return { ok: true, cached: false, items };
+  }
 };
