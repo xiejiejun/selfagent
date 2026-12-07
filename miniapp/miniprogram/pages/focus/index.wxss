@@ -6,9 +6,20 @@
   color: #FFFFFF;
   box-sizing: border-box;
 }
+/* 训练态：整页锁在一屏，只有组列表区内部滚；这样滑动不会大面积扫过计时环 */
+.page.live {
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
+}
+.page.live .main { flex: 0 0 auto; }
+.page.live .rcard { flex: 0 0 auto; }
 
 /* 顶栏 */
-.top { display: flex; align-items: center; gap: 18rpx; }
+.top { display: flex; align-items: center; gap: 18rpx; flex: 0 0 auto; }
 .tslot { width: 62rpx; flex: none; }
 .prog { flex: 1; }
 .prog-bar { height: 8rpx; border-radius: 999rpx; background: rgba(255,255,255,.12); overflow: hidden; }
@@ -31,15 +42,15 @@
 .ls-quit { margin-top: 16rpx; text-align: center; font-size: 24rpx; color: rgba(255,255,255,.5); padding: 20rpx 0; border-top: 1rpx solid rgba(255,255,255,.08); }
 
 /* 动作队列 */
-.qbar { display: flex; align-items: center; gap: 12rpx; }
-.queue { flex: 1; width: 0; white-space: nowrap; margin-top: 20rpx; }
+.qbar { display: flex; align-items: center; gap: 12rpx; flex: 0 0 auto; }
+.queue { flex: 1; width: 0; white-space: nowrap; margin-top: 10rpx; }
 .qmenu {
   flex: none;
   width: 64rpx;
   height: 64rpx;
   line-height: 64rpx;
   text-align: center;
-  margin-top: 20rpx;
+  margin-top: 10rpx;
   border-radius: 999rpx;
   background: rgba(255,255,255,.08);
   color: #FFFFFF;
@@ -76,10 +87,10 @@
 .cbadge { padding: 2rpx 14rpx; border-radius: 999rpx; background: rgba(232, 163, 61, .16); color: #E8A33D; font-size: 24rpx; line-height: 36rpx; }
 
 /* 动作名 */
-.head { text-align: center; margin-top: 36rpx; }
+.head { text-align: center; margin-top: 10rpx; flex: 0 0 auto; }
 .nm-row { display: flex; align-items: center; justify-content: center; gap: 12rpx; }
-.name { display: block; font-size: 40rpx; font-weight: 600; color: #FFFFFF; }
-.part { display: block; margin-top: 10rpx; font-size: 24rpx; color: rgba(255,255,255,.56); }
+.name { display: block; font-size: 36rpx; font-weight: 600; color: #FFFFFF; }
+.part { display: block; margin-top: 4rpx; font-size: 24rpx; color: rgba(255,255,255,.56); }
 .qmark {
   width: 44rpx;
   height: 44rpx;
@@ -92,11 +103,11 @@
 }
 
 /* 计时环 */
-.stage { position: relative; width: 520rpx; height: 520rpx; margin: 32rpx auto 0; }
-.stage.lite { height: 336rpx; }
+.stage { position: relative; width: 360rpx; height: 360rpx; margin: 10rpx auto 0; flex: 0 0 auto; }
+.stage.lite { width: 100%; height: 232rpx; }
 .stage.lite .rings { display: none; }
-.stage.lite .dial { width: 300rpx; height: 300rpx; left: 110rpx; top: 6rpx; }
-.stage.lite .big { font-size: 64rpx; }
+.stage.lite .dial { width: 216rpx; height: 216rpx; left: 50%; top: 0; margin-left: -108rpx; }
+.stage.lite .big { font-size: 56rpx; }
 .stage.lite .meta { display: none; }
 .rings { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
 .dial {
@@ -117,12 +128,13 @@
   50% { border-color: #12A594; }
   100% { border-color: rgba(255,255,255,.10); }
 }
-.ring-hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; z-index: 6; }
+/* 长按完成/结束休息的触点只留在内圈 200rpx，环外圈不响应触摸，滚动时从环上起手也不会误触发 */
+.ring-hit { position: absolute; left: 50%; top: 50%; width: 200rpx; height: 200rpx; margin: -100rpx 0 0 -100rpx; border-radius: 50%; z-index: 6; }
 .charge-tip {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 128rpx;
+  bottom: 84rpx;
   z-index: 7;
   text-align: center;
   font-size: 24rpx;
@@ -141,14 +153,14 @@
 .ctr.cdc { transform: translateY(-52%); }
 .big {
   display: block;
-  font-size: 96rpx;
+  font-size: 72rpx;
   font-weight: 200;
   color: #FFFFFF;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
-.cd-num { font-size: 168rpx; font-weight: 200; color: #12A594; }
+.cd-num { font-size: 112rpx; font-weight: 200; color: #12A594; }
 .cd-num.cd1 { animation: cdPopA .92s ease-out; }
 .cd-num.cd2 { animation: cdPopB .92s ease-out; }
 @keyframes cdPopA { 0% { transform: scale(1.55); opacity: .35; } 45% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
@@ -161,15 +173,15 @@
 
 /* 休息建议卡 */
 .rcard {
-  margin: 20rpx 0 0;
+  margin: 10rpx 0 0;
   background: rgba(255,255,255,.06);
-  border-radius: 24rpx;
-  padding: 24rpx;
+  border-radius: 20rpx;
+  padding: 14rpx 20rpx;
 }
 .rc-head { display: flex; align-items: center; gap: 8rpx; }
 .rc-star { font-size: 24rpx; color: #12A594; }
 .rc-k { font-size: 24rpx; color: rgba(255,255,255,.56); }
-.rc-body { margin-top: 12rpx; min-height: 64rpx; }
+.rc-body { margin-top: 6rpx; min-height: 0; }
 .rc-t { display: block; font-size: 28rpx; color: #FFFFFF; line-height: 1.5; }
 .rc-sub { display: block; margin-top: 4rpx; font-size: 24rpx; color: rgba(255,255,255,.56); }
 .rc-lb {
@@ -200,7 +212,7 @@
 .rd-t { flex: 1; font-size: 24rpx; line-height: 1.6; color: rgba(255,255,255,.8); }
 
 /* 步进器 */
-.steppers { display: flex; gap: 16rpx; margin-top: 28rpx; }
+.steppers { display: flex; gap: 12rpx; margin-top: 10rpx; flex: 0 0 auto; }
 .stp {
   flex: 1;
   display: flex;
@@ -208,15 +220,15 @@
   justify-content: center;
   gap: 10rpx;
   background: rgba(255,255,255,.06);
-  border-radius: 24rpx;
-  padding: 16rpx 12rpx;
+  border-radius: 20rpx;
+  padding: 8rpx 12rpx;
 }
 .stp-l { flex: none; white-space: nowrap; font-size: 24rpx; color: rgba(255,255,255,.5); }
 .sbtn {
   flex: none;
-  width: 64rpx;
-  height: 64rpx;
-  line-height: 60rpx;
+  width: 56rpx;
+  height: 56rpx;
+  line-height: 54rpx;
   text-align: center;
   border-radius: 999rpx;
   background: rgba(255,255,255,.10);
@@ -236,11 +248,23 @@
 .snum.in { flex: 1; min-width: 90rpx; background: rgba(0,0,0,.28); border-radius: 16rpx; padding: 8rpx 10rpx; color: #FFFFFF; }
 .sunit { flex: none; font-size: 24rpx; color: rgba(255,255,255,.5); margin-right: 4rpx; }
 
+/* 专注页固定页脚：主按钮 + 暂停，永远在拇指区、不随列表滚 */
+.foot { flex: 0 0 auto; display: flex; gap: 12rpx; margin-top: 10rpx; }
+.foot .go { flex: 1 1 0; height: 80rpx; line-height: 80rpx; font-size: 28rpx; }
+.foot .go.sec {
+  flex: 0 0 148rpx;
+  background: rgba(255,255,255,.10);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 500;
+}
+.foot .go.sec:active { background: rgba(255,255,255,.18); }
+
 /* 底部操作：主 = 白底主色字 */
-.main { margin-top: 32rpx; }
+.main { margin-top: 24rpx; }
 .go {
-  height: 96rpx;
-  line-height: 96rpx;
+  height: 88rpx;
+  line-height: 88rpx;
   text-align: center;
   border-radius: 999rpx;
   font-size: 30rpx;
@@ -262,14 +286,24 @@
 .go.ghost:active { background: rgba(255,255,255,.08); }
 .go.hold { letter-spacing: 1rpx; }
 
-/* 组列表 */
-.list { margin-top: 32rpx; background: rgba(255,255,255,.05); border-radius: 24rpx; padding: 8rpx 24rpx; }
+/* 组列表：唯一可滚区，靠 flex 吃剩余高度（漏了 min-height:0 会被内容撑破、整页又变成可滚） */
+.listwrap { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-top: 10rpx; }
+.list {
+  flex: 1 1 0;
+  min-height: 0;
+  background: rgba(255,255,255,.05);
+  border-radius: 20rpx;
+  padding: 2rpx 20rpx;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
 .row {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  min-height: 96rpx;
-  padding: 16rpx 0;
+  min-height: 68rpx;
+  padding: 6rpx 0;
   border-bottom: 1rpx solid rgba(255,255,255,.08);
   font-size: 24rpx;
   color: rgba(255,255,255,.6);
@@ -292,23 +326,23 @@
 .rtag { font-size: 24rpx; color: rgba(255,255,255,.5); border: 1rpx solid rgba(255,255,255,.16); border-radius: 999rpx; padding: 2rpx 12rpx; }
 .rtag.rpe { color: #E8A33D; border-color: rgba(232,163,61,.45); }
 .addq { margin-top: 20rpx; text-align: center; font-size: 24rpx; color: #12A594; border: 1rpx dashed rgba(18,165,148,.5); border-radius: 24rpx; padding: 20rpx 0; }
-.addq.link { border: 0; padding: 12rpx 4rpx; text-align: right; font-size: 24rpx; color: rgba(255,255,255,.5); }
+.addq.link { flex: 0 0 auto; border: 0; padding: 8rpx 4rpx 0; text-align: right; font-size: 22rpx; color: rgba(255,255,255,.5); }
 .addq.link:active { color: #12A594; }
 
 /* 暖身 / RPE */
-.marks { display: flex; align-items: center; gap: 16rpx; margin-top: 24rpx; }
-.mk-btn { font-size: 24rpx; color: rgba(255,255,255,.6); background: rgba(255,255,255,.06); border-radius: 999rpx; padding: 12rpx 20rpx; }
+.marks { display: flex; align-items: center; gap: 12rpx; margin-top: 8rpx; flex: 0 0 auto; }
+.mk-btn { font-size: 22rpx; color: rgba(255,255,255,.6); background: rgba(255,255,255,.06); border-radius: 999rpx; padding: 8rpx 16rpx; }
 .mk-btn.on { color: #E8A33D; background: rgba(232,163,61,.14); }
 .rpe { flex: 1; display: flex; align-items: center; gap: 10rpx; justify-content: flex-end; }
 .rpe-l { font-size: 24rpx; color: rgba(255,255,255,.4); }
 .rpe-c {
-  width: 56rpx;
-  height: 56rpx;
-  line-height: 56rpx;
+  width: 46rpx;
+  height: 46rpx;
+  line-height: 46rpx;
   text-align: center;
   border-radius: 999rpx;
   background: rgba(255,255,255,.06);
-  font-size: 24rpx;
+  font-size: 22rpx;
   color: rgba(255,255,255,.6);
 }
 .rpe-c.on { background: #12A594; color: #FFFFFF; font-weight: 600; }

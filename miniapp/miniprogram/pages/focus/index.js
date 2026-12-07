@@ -62,6 +62,7 @@ function loadItems(date) {
 Page({
   data: {
     date: '',
+    winH: 0,
     stage: 'ready',
     idx: 0,
     total: 0,
@@ -140,7 +141,9 @@ Page({
       setTimeout(() => wx.navigateBack(), 600);
       return;
     }
-    this.setData({ date: this.date, setTimer: true });
+    let winH = 0;
+    try { winH = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowHeight || 0; } catch (e) { winH = 0; }
+    this.setData({ date: this.date, setTimer: true, winH });
     let coach = 0;
     try { coach = wx.getStorageSync('selfagent_coach_ring_v1'); } catch (e) {}
     this.setData({ ringCoach: !coach });
@@ -1710,7 +1713,7 @@ Page({
       return;
     }
     this.stopCharge(true);
-    this.ringTap();
+    // 环不再响应单击：开始/暂停/完成全部走页脚按钮，避免上下滑动时从环上起手就误触发
   },
 
   // 蓄能：650ms 扫满一圈，满即执行；action = finish | skip
