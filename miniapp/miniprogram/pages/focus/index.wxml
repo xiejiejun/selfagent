@@ -1,11 +1,11 @@
-<view class="page {{stage === 'finish' ? '' : 'live'}}" style="{{stage === 'finish' || !winH ? '' : 'height:' + winH + 'px'}}">
+<view class="page">
   <view class="top">
     <view class="tslot"></view>
     <view class="prog">
       <view class="prog-bar"><view class="prog-in" style="width: {{pct}}%"></view></view>
       <text class="prog-t">{{doneTotal || 0}}/{{total}} 动作 · {{setsDoneAll || 0}}/{{setsTotalAll || 0}} 组 {{setsPct || 0}}%</text>
     </view>
-    <text class="quit skip-ic" wx:if="{{stage !== 'finish'}}" bindtap="skipItem" aria-label="跳过这个动作">跳过</text>
+    <text class="quit skip-ic" wx:if="{{stage !== 'finish'}}" bindtap="skipItem" aria-label="跳过这个动作">⏭</text>
   </view>
 
   <view class="qbar">
@@ -47,7 +47,7 @@
     <view class="ls-quit" wx:if="{{stage !== 'finish'}}" catchtap="quit">结束这次训练</view>
   </view>
 
-  <!-- 训练中 / 休息 / 准备：整页锁在一屏，只有组列表区会滚；环只做长按加速，不再吃单击 -->
+  <!-- 训练中 / 休息 / 准备 -->
   <block wx:if="{{stage !== 'finish' && curType === 'strength'}}">
     <view class="head">
       <view class="nm-row">
@@ -61,14 +61,14 @@
     <view class="stage {{stage === 'rest' ? 'resting' : ''}} {{timerPaused || restPaused ? 'paused' : ''}} {{!setTimer && stage !== 'rest' ? 'lite' : ''}}">
       <canvas type="2d" id="rings" class="rings" disable-scroll="true"></canvas>
       <view class="dial"></view>
-      <view class="ring-hit" wx:if="{{stage === 'work' || stage === 'rest'}}"
+      <view class="ring-hit fmc-in" wx:if="{{stage === 'work' || stage === 'rest' || (stage === 'ready' && setTimer)}}"
         bindtouchstart="ringTouchStart" bindtouchmove="ringTouchMove"
         bindtouchend="ringTouchEnd" bindtouchcancel="ringTouchEnd"></view>
       <text class="charge-tip" wx:if="{{chargeTip}}">{{chargeTip}}</text>
       <block wx:if="{{stage === 'rest'}}">
         <view class="ctr">
           <text class="big">{{restLeft}}</text>
-          <text class="unit {{restPaused ? 'pd' : ''}}">{{restPaused ? '已暂停' : '休息中 · 长按环可结束'}}</text>
+          <text class="unit {{restPaused ? 'pd' : ''}}">{{restPaused ? '已暂停 · 点击继续' : '点击暂停 · 长按结束休息'}}</text>
           <text class="unit sub">{{restMeta}}</text>
         </view>
       </block>
@@ -81,13 +81,13 @@
       <block wx:elif="{{setTimer}}">
         <view class="ctr">
           <text class="big">{{mmss}}</text>
-          <text class="unit {{timerPaused ? 'pd' : ''}}">{{stage === 'ready' ? '点下面开始' : (timerPaused ? '已暂停' : '计时中 · 长按环可完成')}}</text>
+          <text class="unit {{timerPaused ? 'pd' : ''}}">{{stage === 'ready' ? '点击开始' : (timerPaused ? '点击继续 · 长按完成本组' : '点击暂停 · 长按完成')}}</text>
         </view>
       </block>
       <block wx:else>
         <view class="ctr lite-ctr">
           <text class="big lite-big">{{reps}} 次</text>
-          <text class="unit">{{wLabel}}</text>
+          <text class="unit">{{wLabel}} · 第 {{setNo}}/{{setsTotal}} 组</text>
         </view>
       </block>
     </view>
@@ -122,41 +122,37 @@
       </view>
     </view>
 
+    <view class="main" wx:if="{{stage === 'between' || (stage === 'ready' && !setTimer)}}">
+      <view class="go primary" wx:if="{{stage === 'ready' && !setTimer}}" bindtap="primaryTap">完成第 {{setNo}} 组</view>
+      <view class="go primary" wx:if="{{stage === 'between'}}" bindtap="primaryTap">下一个动作</view>
+    </view>
+
+    <view class="coach" wx:if="{{ringCoach && stage === 'ready'}}" bindtap="ringCoachOff">
+      <text class="coach-t">点按开始 · 练完长按环完成</text>
+    </view>
+
     <!-- 组标记：暖身 / RPE -->
-    <view class="marks" wx:if="{{stage !== 'rest' && stage !== 'countdown'}}">
+    <view class="marks" wx:if="{{stage !== 'rest'}}">
       <text class="mk-btn {{warmup ? 'on' : ''}}" bindtap="toggleWarmup">{{warmup ? '✓ 暖身组' : '标记暖身'}}</text>
       <view class="rpe"><text class="rpe-l">RPE</text>
         <text class="rpe-c {{rpe === item ? 'on' : ''}}" wx:for="{{[6,7,8,9,10]}}" wx:key="*this" data-v="{{item}}" bindtap="pickRpe">{{item}}</text>
       </view>
     </view>
 
-    <!-- 组列表：唯一可滚的区域，限高自适应，当前组自动留在视野内 -->
-    <view class="listwrap">
-      <view class="list">
-        <view class="row {{item.done ? 'ok' : ''}} {{item.cur ? 'cur' : ''}}" wx:for="{{rows}}" wx:key="no" data-i="{{index}}" bindtap="tapRow">
-          <text class="no {{item.warm ? 'warm' : ''}}">{{item.no}}</text>
-          <text class="detail">{{item.txt}}</text>
-          <text class="rtag" wx:if="{{item.tag === 'drop'}}">递减</text>
-          <text class="rtag" wx:if="{{item.tag === 'side'}}">单侧</text>
-          <text class="rtag" wx:if="{{item.tag === 'super'}}">超级</text>
-          <text class="rtag rpe" wx:if="{{item.rpe}}">RPE {{item.rpe}}</text>
-          <text class="sec">{{item.sec}}</text>
-          <text class="mark" wx:if="{{item.done}}">✓</text>
-          <text class="redo" wx:if="{{item.done}}" data-i="{{index}}" catchtap="redoRow">重做</text>
-        </view>
+    <view class="list">
+      <view class="row {{item.done ? 'ok' : ''}} {{item.cur ? 'cur' : ''}}" wx:for="{{rows}}" wx:key="no" data-i="{{index}}" bindtap="tapRow">
+        <text class="no {{item.warm ? 'warm' : ''}}">{{item.no}}</text>
+        <text class="detail">{{item.txt}}</text>
+        <text class="rtag" wx:if="{{item.tag === 'drop'}}">递减</text>
+        <text class="rtag" wx:if="{{item.tag === 'side'}}">单侧</text>
+        <text class="rtag" wx:if="{{item.tag === 'super'}}">超级</text>
+        <text class="rtag rpe" wx:if="{{item.rpe}}">RPE {{item.rpe}}</text>
+        <text class="sec">{{item.sec}}</text>
+        <text class="mark" wx:if="{{item.done}}">✓</text>
+        <text class="redo" wx:if="{{item.done}}" data-i="{{index}}" catchtap="redoRow">重做</text>
       </view>
-      <view class="addq link" bindtap="addMore">＋ 中途加个动作</view>
     </view>
-
-    <!-- 拇指区固定操作：主按钮随阶段切换，环只管长按，不抢单击 -->
-    <view class="foot">
-      <view class="go sec" wx:if="{{stage === 'work'}}" bindtap="togglePause">{{timerPaused ? '继续' : '暂停'}}</view>
-      <view class="go sec" wx:if="{{stage === 'rest'}}" bindtap="toggleRest">{{restPaused ? '继续' : '暂停'}}</view>
-      <view class="go primary" wx:if="{{stage === 'ready'}}" bindtap="primaryTap">{{setTimer ? '开始第 ' + setNo + ' 组' : '完成第 ' + setNo + ' 组'}}</view>
-      <view class="go primary" wx:if="{{stage === 'work'}}" bindtap="primaryTap">完成这一组</view>
-      <view class="go primary" wx:if="{{stage === 'rest'}}" bindtap="primaryTap">结束休息</view>
-      <view class="go primary" wx:if="{{stage === 'between'}}" bindtap="primaryTap">下一个动作</view>
-    </view>
+    <view class="addq link" bindtap="addMore">＋ 中途加个动作</view>
   </block>
 
   <!-- 有氧 -->
