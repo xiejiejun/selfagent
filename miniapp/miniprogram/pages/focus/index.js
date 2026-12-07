@@ -627,21 +627,34 @@ Page({
     if (!(i >= 0 && i < this.items.length)) return;
     const tgt = this.items[i];
     const cd = tgt && (tgt.type === 'cardio' || tgt.isCardio);
-    // 目标动作已完成（每一组都打过勾）：直接跳过去只会被 prepare() 弹到下一个动作，
-    // 所以先补一组，落到 ready 态续做，和「＋1 组」收敛到同一个状态
+    // 目标动作已完成（每一组都打过勾）：以前这里是静默补一组再跳过去，点一下就把数据改了。
+    // 现在只弹确认，默认「不改」；确认真要点才补组，显式入口仍是清单里的「＋1 组」。
     const doneAll = !!tgt && !cd && (tgt.groups || []).length > 0 && tgt.groups.every(g => g.done);
     const self = i === this.idx;
     if (this.data.listVisible) this.setData({ listVisible: false });
-    if (self && !doneAll && this.data.stage !== 'finish') return;
+    if (doneAll) {
+      wx.showModal({
+        title: '「' + (tgt.name || '这个动作') + '」已完成',
+        content: '这 ' + (tgt.groups || []).length + ' 组都打过勾了。要再加 1 组续做吗？不加就保持原样。',
+        confirmText: '加 1 组',
+        cancelText: '不改',
+        confirmColor: '#12A594',
+        success: (r) => {
+          if (!r.confirm) return;
+          this._restEnd = 0;
+          this._gi = null;
+          this.idx = i;
+          const g = this.cloneLastGroup(tgt);
+          this.prepare();
+          if (g) wx.showToast({ title: '已补 1 组 · 第 ' + g.no + ' 组待做', icon: 'none' });
+        }
+      });
+      return;
+    }
+    if (self && this.data.stage !== 'finish') return;
     this._restEnd = 0;
     this._gi = null;
     this.idx = i;
-    if (doneAll) {
-      const g = this.cloneLastGroup(tgt);
-      this.prepare();
-      if (g) wx.showToast({ title: '已补 1 组 · 第 ' + g.no + ' 组待做', icon: 'none' });
-      return;
-    }
     this.prepare();
   },
 
