@@ -37,15 +37,10 @@
 .title { font-size: 32rpx; font-weight: 600; color: #14181A; }
 .x { font-size: 34rpx; color: #8A9490; padding: 4rpx 10rpx; }
 
-/* 内容区必须能被 flex 压缩：漏了 min-height:0 时 body 会按内容撑开、被 sheet 的 86vh 截断，组数一多就滚不动。
-   改成 scroll-view 是为了加组后能 scroll-into-view 滚到新组；高度靠 flex:1 + min-height:0（与 pages/picker 的 .list 同款写法），
-   别写 height:0，否则某些基础库下会被压成 0 高 */
+/* 内容区必须能被 flex 压缩：漏了 min-height:0 时 body 会按内容撑开、被 sheet 的 86vh 截断，组数一多就滚不动 */
 .body {
-  padding: 8rpx 32rpx 20rpx;
-  flex: 1;
-  min-height: 0;
-  box-sizing: border-box;
-  overflow: hidden;
+  padding: 8rpx 32rpx 24rpx; flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
 }
 
 .lasttip {
@@ -56,7 +51,7 @@
   background: #EFF8F5;
   border-radius: 14rpx;
 }
-.lasttip-t { font-size: 24rpx; color: #0E8577; line-height: 1.45; }
+.lasttip-t { font-size: 22rpx; color: #0E8577; line-height: 1.45; }
 
 /* 动作演示：一行入口 + 展开后短片与要领 */
 .demo-entry {
@@ -77,10 +72,10 @@
   background: #12A594;
   display: flex; align-items: center; justify-content: center;
 }
-.demo-play-t { font-size: 24rpx; color: #fff; line-height: 1; }
+.demo-play-t { font-size: 20rpx; color: #fff; line-height: 1; }
 .demo-entry-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .demo-t { font-size: 25rpx; color: #14181A; line-height: 1.35; }
-.demo-s { margin-top: 2rpx; font-size: 24rpx; color: #8A9490; }
+.demo-s { margin-top: 2rpx; font-size: 20rpx; color: #8A9490; }
 .demo-arrow { flex: none; font-size: 28rpx; color: #8A9490; transform: rotate(0deg); }
 .demo-arrow.up { transform: rotate(90deg); }
 
@@ -102,7 +97,7 @@
   background: #101615;
 }
 .demo-media.ph { display: flex; align-items: center; justify-content: center; }
-.demo-ph { font-size: 24rpx; color: #8A9490; }
+.demo-ph { font-size: 22rpx; color: #8A9490; }
 .demo-steps { margin-top: 12rpx; display: flex; flex-direction: column; gap: 8rpx; }
 .demo-step { display: flex; align-items: flex-start; gap: 10rpx; }
 .demo-step-i {
@@ -110,9 +105,9 @@
   width: 30rpx; height: 30rpx; line-height: 30rpx;
   text-align: center; border-radius: 50%;
   background: #EDF4F2; color: #5E6E69;
-  font-size: 24rpx;
+  font-size: 19rpx;
 }
-.demo-step-t { flex: 1; font-size: 24rpx; color: #5B6461; line-height: 1.45; }
+.demo-step-t { flex: 1; font-size: 22rpx; color: #5B6461; line-height: 1.45; }
 
 .field { margin-bottom: 18rpx; }
 .field.row { display: flex; align-items: center; justify-content: space-between; }
@@ -139,7 +134,7 @@
   min-height: 76rpx;
 }
 
-.no { width: 28rpx; text-align: center; font-size: 24rpx; color: #8A9490; flex: none; }
+.no { width: 28rpx; text-align: center; font-size: 22rpx; color: #8A9490; flex: none; }
 
 /* 所有小控件统一 56rpx 高、12rpx 圆角，不再大小混排 */
 .tag {
@@ -148,7 +143,7 @@
   height: 56rpx;
   line-height: 56rpx;
   border-radius: 12rpx;
-  font-size: 24rpx;
+  font-size: 20rpx;
   color: #8A9490;
   background: #EDF1EF;
   white-space: nowrap;
@@ -170,15 +165,15 @@
 .num.reps { width: 74rpx; flex: none; }
 .num.weight { width: 96rpx; flex: none; }
 .num.lr { width: 66rpx; flex: none; }
-.unit { font-size: 24rpx; color: #8A9490; flex: none; }
-.unit.lr { font-size: 24rpx; color: #A7B1AD; }
+.unit { font-size: 20rpx; color: #8A9490; flex: none; }
+.unit.lr { font-size: 20rpx; color: #A7B1AD; }
 
 /* 单侧 / 左右分开记 开关 */
 .switches { margin: 4rpx 0 16rpx; background: #F7F9F8; border-radius: 14rpx; padding: 6rpx 16rpx; }
 .sw { display: flex; align-items: center; justify-content: space-between; padding: 10rpx 0; }
 .sw-txt { display: flex; flex-direction: column; gap: 2rpx; }
 .sw-t { font-size: 26rpx; color: #14181A; }
-.sw-s { font-size: 24rpx; color: #8A9490; }
+.sw-s { font-size: 20rpx; color: #8A9490; }
 .sw-k {
   flex: none; width: 76rpx; height: 44rpx; border-radius: 44rpx;
   background: #DDE3E1; position: relative; transition: background .18s;
@@ -199,7 +194,7 @@
   line-height: 56rpx;
   text-align: center;
   border-radius: 12rpx;
-  font-size: 24rpx;
+  font-size: 22rpx;
   color: #8A9490;
   background: #fff;
   border: 1rpx solid #E3E8E6;
@@ -208,8 +203,6 @@
 .chip.on { color: #12A594; border-color: #12A594; background: #F0FAF7; }
 .chip.del { color: #B6BEBB; border-color: transparent; background: #EFF2F1; }
 
-/* 加组条：固定在滚动区之外，永远点得到 */
-.addbar { flex: 0 0 auto; padding: 0 32rpx 10rpx; }
 .addset {
   display: block;
   height: 64rpx;
@@ -219,6 +212,7 @@
   color: #12A594;
   background: #F2F8F6;
   border-radius: 12rpx;
+  margin-bottom: 16rpx;
 }
 
 .actions {

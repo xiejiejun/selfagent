@@ -1,5 +1,14 @@
 # SelfAgent 小程序更新日志
 
+## 1.1.7 · 2026-12-07
+
+**动作编辑弹层回退到 1.0.99（组行与「＋ 加一组」回原位）**
+
+- 现象：1.1.4 把 `.body` 换成 `scroll-view`、把「＋ 加一组」提到页脚上方的固定条之后，弹层里组行被挤出可见区（演示面板一展开更明显），只看到动作名、演示、单侧开关和加组条，像「单独组改不了」。
+- 改法：`components/train-editor/index.{js,wxml,wxss}` 整体 checkout 到 `7c930a7`（1.0.99）。`.body` 回到普通 view + `overflow-y:auto` 自然滚动，「＋ 加一组」回到组列表下方，撤掉 `rid / scrollTo / scroll-into-view` 与 `.addbar` 固定条。
+- 边界：只动这一个组件。focus 页保持 1.1.6 回退后的 1.0.99 样式；train 页、库、记录、饮食均未改动。
+- 验证：`git diff 7c930a7 -- components/train-editor` 为空（逐字节一致）；`node --check`；`theme` 属性与 `.sheet.dark` 覆盖仍在，深色页弹层不变色；本机 `cli open` 通过。
+
 ## 1.1.6 · 2026-12-07
 
 **专注训练页 UI 回退到 1.0.99（只回退这一页，其他不动）**

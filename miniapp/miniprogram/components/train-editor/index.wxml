@@ -9,7 +9,7 @@
       <text class="x" catchtap="close">×</text>
     </view>
 
-    <scroll-view class="body" scroll-y scroll-with-animation scroll-into-view="{{scrollTo}}">
+    <view class="body">
       <view class="lasttip" wx:if="{{isNew && lastText}}">
         <text class="lasttip-t">{{lastText}}</text>
       </view>
@@ -27,7 +27,7 @@
           </view>
           <text class="demo-arrow {{demoOpen ? 'up' : ''}}">›</text>
         </view>
-        <view class="demo-panel fold {{demoOpen ? 'open' : ''}}">
+        <view class="demo-panel" wx:if="{{demoOpen}}">
           <view class="demo-box">
             <video wx:if="{{demoClip}}" class="demo-media" src="{{demoClip}}" autoplay loop muted playsinline object-fit="contain" show-center-play-btn="{{false}}" binderror="onDemoErr" />
             <view wx:else class="demo-media ph">
@@ -73,7 +73,7 @@
         </view>
 
         <view class="rows">
-          <view class="row {{split ? 'split' : ''}}" id="set-{{item.rid}}" wx:for="{{rows}}" wx:key="rid">
+          <view class="row {{split ? 'split' : ''}}" wx:for="{{rows}}" wx:key="no">
             <text class="no">{{item.no}}</text>
             <text class="tag {{item.tag}}" wx:if="{{!split}}" data-i="{{index}}" catchtap="cycleTag">{{item.tagLabel || '常规'}}</text>
             <input class="num reps" type="number" value="{{item.reps}}" data-i="{{index}}" bindinput="onReps" />
@@ -93,12 +93,8 @@
             <text class="chip del" data-i="{{index}}" catchtap="delSet">×</text>
           </view>
         </view>
+        <text class="addset" catchtap="addSet">＋ 加一组</text>
       </block>
-    </scroll-view>
-
-    <!-- 加组条固定在页脚上方：不用滚到列表底部再点，连加几组也不会跑出视野 -->
-    <view class="addbar" wx:if="{{mode !== 'cardio'}}">
-      <text class="addset" catchtap="addSet">＋ 加一组</text>
     </view>
 
     <view class="actions">
