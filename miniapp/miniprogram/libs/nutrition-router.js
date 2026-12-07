@@ -145,7 +145,8 @@ function fromLocal(input) {
   if (!(grams > 0)) {
     const entry = nutrition.byName(ref.name);
     const pt = inferPortion(input && input.portion, input && input.portionType);
-    grams = entry ? nutrition.gramsOfPortion(entry, pt) : Math.round(Number(ref.grams) || 100);
+    // 「14 个锅贴」这类带件数的份量按单件克重 × 件数，不再一律按一个锚点算
+    grams = entry ? nutrition.portionGrams(entry, input && input.portion, pt) : Math.round(Number(ref.grams) || 100);
   }
   grams = Math.min(2000, Math.max(1, grams));
   const k = grams / 100;
@@ -256,8 +257,23 @@ function validateRow(row) {
   if (p + f + c > g + 0.5) return { ok: false, why: '宏量合计超过克数' };
   const calc = 4 * p + 9 * f + 4 * c;
   const dev = Math.abs(calc - k) / k;
-  if (dev > 0.15) return { ok: false, why: '4P+9F+4C 与热量差 ' + Math.round(dev * 100) + '%' };
+  if (dev > 0.25) return { ok: false, why: '4P+9F+4C 与热量差 ' + Math.round(dev * 100) + '%', soft: dev <= 0.6 };
   return { ok: true, per100 };
+}
+
+// 只差热量对不上（宏量本身正常）：按 4P+9F+4C 反算热量，别把整条丢掉
+function reconcileRow(row) {
+  const chk = validateRow(row);
+  if (chk.ok) return chk;
+  if (!chk.soft) return chk;
+  const g = Number(row.grams) || 0;
+  const p = Number(row.protein) || 0;
+  const f = Number(row.fat) || 0;
+  const c = Number(row.carbs != null ? row.carbs : row.carb) || 0;
+  const kc = Math.round(4 * p + 9 * f + 4 * c);
+  if (!(kc > 0) || !(g > 0)) return chk;
+  if (kc * 100 / g > 900) return chk;
+  return { ok: true, per100: kc * 100 / g, kcal: kc, fixed: true };
 }
 
 function extractArr(text) {
@@ -270,9 +286,21 @@ function extractArr(text) {
 
 function askEstimate(list) {
   const need = list.map((x, i) => ({ i, name: x.name, grams: x.grams || 0, portion: x.portion || '' }));
-  return ai.ask({ messages: food.estimateMessages(need), max_tokens: 700, temperature: 0.1 })
-    .then(res => (res && res.ok ? extractArr(res.text) : null))
-    .catch(() => null);
+  const once = (strict) => {
+    const msgs = food.estimateMessages(need);
+    if (strict) {
+      // 上一次没解析出数组：把要求再压一遍，温度归零，别让它写解释
+      msgs[0].content += '\\n再强调一次：只输出 JSON 数组本身，不要任何前后文字、不要代码块。';
+    }
+    return ai.ask({ messages: msgs, max_tokens: 900, temperature: strict ? 0 : 0.1 })
+      .then(res => {
+        if (!res || !res.ok) return { rows: null, error: (res && res.error) || 'AI 无响应' };
+        const rows = extractArr(res.text);
+        return rows ? { rows, error: '' } : { rows: null, error: 'AI 返回的不是 JSON 数组' };
+      })
+      .catch(err => ({ rows: null, error: String((err && err.msg) || err || '请求失败') }));
+  };
+  return once(false).then(r => (r.rows ? r : once(true)));
 }
 
 /* ---------------- 主流程 ---------------- */
@@ -359,8 +387,13 @@ async function resolveItems(items, opts) {
 
   // 第 4 层：LLM 兜底（前两层都没命中的）
   let rows = null;
+  let llmErr = '';
   if (pending.length && flags.on('llmFallback')) {
-    rows = await askEstimate(pending.map(p => p.src));
+    const r = await askEstimate(pending.map(p => p.src));
+    rows = r.rows;
+    llmErr = r.error || '';
+  } else if (pending.length) {
+    llmErr = 'AI 估算已关闭';
   }
 
   pending.forEach((p, i) => {
@@ -372,11 +405,11 @@ async function resolveItems(items, opts) {
 
     // 品牌项已经有官方热量，就不许用模型估的热量盖掉它（只可能缺宏量）
     const brandOnly = !!(p.partial && p.partial.partialBrand);
-    const check = (row && !brandOnly) ? validateRow(row) : { ok: false, why: '品牌热量优先' };
+    const check = (row && !brandOnly) ? reconcileRow(row) : { ok: false, why: '品牌热量优先' };
     if (row && check.ok) {
       const g = Math.round(Number(row.grams) || 0);
       item.grams = g;
-      item.kcal = Math.round(Number(row.kcal));
+      item.kcal = check.fixed ? check.kcal : Math.round(Number(row.kcal));
       item.protein = r1(row.protein);
       item.fat = r1(row.fat);
       item.carb = r1(row.carbs != null ? row.carbs : row.carb);
@@ -388,7 +421,7 @@ async function resolveItems(items, opts) {
       item.needConfirm = true;
       item.portion = (String(row.portion || src.portion || '1 份')) + (g ? ' ≈ ' + g + 'g' : '');
       item.confidence = Math.max(0.4, Math.min(0.85, Number(row.confidence) || 0.6));
-      item.note = 'AI 估算，仅供参考';
+      item.note = check.fixed ? '热量按宏量折算（模型给的数对不上），份量可自己改' : 'AI 估算，仅供参考';
 
       // 与本地库同名值偏差 >40% → 以库为准并明确标注
       const ref = food.refOf(item.name);
@@ -412,7 +445,9 @@ async function resolveItems(items, opts) {
       item.needConfirm = true;
       item.confidence = Math.max(0.3, Math.min(0.7, Number(item.confidence) || 0.4));
       item.portion = String(src.portion || '');
-      item.note = row ? ('数值不自洽，已丢弃：' + check.why) : '没估出来，请手动填克数';
+      item.note = row
+        ? ('数值不可用（' + check.why + '），填个克数就出来了')
+        : ('AI 没给出可用估算' + (llmErr ? '（' + llmErr + '）' : '') + '，填克数就行');
     }
 
     // 品牌「仅热量」兜底：LLM 也没成，但有品牌 kcal，就用品牌热量，缺的宏量留空
