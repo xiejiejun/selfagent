@@ -406,6 +406,13 @@ function resolveItem(row, idx, opts) {
     fat: r1(row && row.fat),
     carbs: r1(row && row.carbs)
   };
+  // 模型漏给三大宏量（全 0/缺省）但本地库/缓存命中时，直接用基准补全，不标「待确认」。
+  // 否则「白煮蛋 75g」这种明明库里能算，却因为模型只回了 kcal 而整个不显示碳蛋脂。
+  if (ref && !(model.protein > 0 || model.fat > 0 || model.carbs > 0)) {
+    const mm = macroFromRef(ref, grams);
+    model.protein = mm.protein; model.fat = mm.fat; model.carbs = mm.carbs;
+    model.kcal = mm.kcal;
+  }
   const check = checkNutrition(model);
   const item = {
     k: ((opts && opts.prefix) || 'f') + idx + '_' + name,

@@ -65,9 +65,10 @@ function buildTimeline() {
         let protein = Number(x.protein) || 0;
         let fat = Number(x.fat) || 0;
         let carbs = Number(x.carbs) || 0;
-        // 校验没过（待确认）的项不显示宏量；1.0.94 前的老人记录没有宏量 → 按名字回查食物库现算，不写库
-        let noMacro = x.macroOk === false;
-        if (!noMacro && !protein && !fat && !carbs) {
+        // 缺宏量就回算：本地库 + 克数（没克数按份量锚点估）补全碳蛋脂。
+        // macroOk===false 也不再一票否决——库里能算出的必须补上，实在查不到才标 noMacro。
+        let noMacro = false;
+        if (!protein && !fat && !carbs) {
           const entry = nutrition.byName(x.name);
           if (entry) {
             if (!grams) grams = nutrition.gramsOfPortion(entry, x.portionType || 'fist');
@@ -483,7 +484,8 @@ Page({
       const entry = nutrition.byName(rawName);
       const name = entry ? entry.name : rawName;
       const grams = Math.max(0, Math.round(Number(x.grams) || 0));
-      const macro = entry && grams ? nutrition.macroOf(entry, grams)
+      // 库命中就按库算宏量；没给克数按份量锚点估，别把碳蛋脂存成 0
+      const macro = entry ? nutrition.macroOf(entry, grams || nutrition.gramsOfPortion(entry, 'fist'))
         : { grams, kcal: Math.max(0, Math.round(Number(x.kcal) || 0)), protein: 0, fat: 0, carbs: 0 };
       return {
         name,
