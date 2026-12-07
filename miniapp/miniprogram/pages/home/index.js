@@ -454,10 +454,14 @@ Page({
   buildSignals(train, logs, todayKey, week) {
     const out = [];
 
-    const lastRec = (train.records || []).filter(r => r && r.date).map(r => r.date).sort().pop() || '';
+    let lastRec = '';
+    (train.records || []).forEach(r => { if (r && r.date && r.date > lastRec) lastRec = r.date; });
+    (train.cardio || []).forEach(c => { if (c && c.date && c.date > lastRec) lastRec = c.date; });
     const noTrain = lastRec ? Math.round((new Date(todayKey + 'T00:00:00') - new Date(lastRec + 'T00:00:00')) / 864e5) : 0;
+    let headPart = '';
     if (lastRec && noTrain >= 3) {
       const pk = recommend.pickPart(train);
+      headPart = pk.part;
       const rc = recommend.partRecovery(train, pk.part);
       out.push({ t: '已 ' + noTrain + ' 天没训练 · ' + rc.text, go: 'train' });
     }
@@ -474,6 +478,7 @@ Page({
     }
 
     ['胸', '背', '上腿', '肩'].forEach(p => {
+      if (p === headPart) return; // 信号1 已说过该部位，避免重复
       const last = (train.records || []).filter(r => r.part === p && r.date).map(r => r.date).sort().pop();
       if (last) {
         const d = Math.round((new Date(todayKey + 'T00:00:00') - new Date(last + 'T00:00:00')) / 864e5);

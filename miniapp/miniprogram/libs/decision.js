@@ -136,9 +136,13 @@ function setAutoDone(kind, dk) {
 
 /* ---------- 时刻 1：今日简报 ---------- */
 function gapOf(train, part) {
+  // 有氧只按有氧记录算；力量部位按动作库反查后的 part 严格匹配（不把未分类/有氧混进去）
   let last = '';
-  (train.records || []).forEach(r => { if (r && r.date && (r.part === part || (r.part === '' && r.name))) { if (r.date > last) last = r.date; } });
-  (train.cardio || []).forEach(c => { if (c && c.date) { if (c.date > last) last = c.date; } });
+  if (part === '有氧') {
+    (train.cardio || []).forEach(c => { if (c && c.date && c.date > last) last = c.date; });
+  } else {
+    last = recommend.partLastDate(train, part);
+  }
   if (!last) return { h: 999, days: 0, text: '还没练过' };
   const h = Math.round((new Date(engine.dayKey() + 'T00:00:00') - new Date(last + 'T00:00:00')) / 36e5);
   return { h, days: Math.floor(h / 24), text: h < 24 ? '今天练过' : Math.floor(h / 24) + ' 天前' };

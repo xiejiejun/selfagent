@@ -355,6 +355,8 @@
   height: 56rpx;
   line-height: 52rpx;
   padding: 0 24rpx;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-radius: 999rpx;
   border: 2rpx solid #DDE3E1;
   background: #FFFFFF;

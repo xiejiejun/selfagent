@@ -292,5 +292,5 @@ function buildAiPlan(obj, train, custom) {
 
 module.exports = {
   recommend, recommendFor, partRecovery, partState, partStates, pickPart, genPlan, validateItems, nextItem,
-  PART_LIST, normalizePart, parseAiPlan, buildAiPlan
+  partLastDate, PART_LIST, normalizePart, parseAiPlan, buildAiPlan
 };
