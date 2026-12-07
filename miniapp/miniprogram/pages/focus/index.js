@@ -1029,7 +1029,7 @@ Page({
       hint: '第 ' + (gi + 1) + ' 组完成 · 休息 ' + restSec + '″，结束做第 ' + (next + 1) + ' 组',
       restTip: '', restAi: '',
       advW: adv.weight, advReps: nextG.reps || g.reps, restNextLabel: nextLabel,
-      restMeta: '下组 ' + engine.wText(adv.weight, it.uni) + '×' + (nextG.reps || g.reps) + ' · ' + statAll.done + '/' + statAll.total,
+      restMeta: '建议 ' + engine.wText(adv.weight, it.uni) + '×' + (nextG.reps || g.reps) + ' · 重量自定 · ' + statAll.done + '/' + statAll.total,
       restCards: this.buildRestCards(it, g, nextG, adv, restSec, planSec, next),
       restIdx: 0
     });
@@ -1046,11 +1046,12 @@ Page({
   buildRestCards(it, g, nextG, adv, restSec, planSec, next) {
     const reps = nextG.reps || g.reps;
     const wTxt = engine.wText(adv.weight, it.uni);
+    // 建议只是建议：重量只有点行内「用」才采纳，默认下一组仍是当前重量
     const cards = [{
       k: 'use',
-      t: '建议下一组 ' + wTxt + ' × ' + reps,
+      t: '建议 ' + wTxt + ' × ' + reps,
       sub: '',
-      lb: engine.wText(adv.weight, it.uni),
+      lb: '用 ' + wTxt + ' ›',
       act: 'use'
     }, {
       k: 'add',
@@ -1184,16 +1185,17 @@ Page({
     } catch (e) {}
   },
 
-  // 采纳建议：把建议重量写进下一组，再开始
+  // 采纳建议：重量归用户，一律不代改；只有次数可以顺手调，界面上看得见
   applyAdvice() {
     const it = this.items[this.idx];
     if (!it || it.type !== 'strength') { this.skipRest(); return; }
     const g = it.groups[this._gi];
-    if (g && this.data.advW >= 0) {
-      g.weight = this.data.advW;
-      if (this.data.advReps) g.reps = this.data.advReps;
+    const want = Number(this.data.advReps) || 0;
+    if (g && want && want !== (g.reps || 0)) {
+      g.reps = want;
       this.saveStrength(it);
-      this.setData({ weight: g.weight, wRaw: g.weight ? String(g.weight) : '', wLabel: engine.wText(g.weight, it.uni), reps: g.reps, rows: this.rowsOf(it) });
+      this.setData({ reps: g.reps, rows: this.rowsOf(it) });
+      wx.showToast({ title: '次数调到 ' + g.reps + ' 次 · 重量 ' + engine.wText(g.weight, it.uni) + ' 由你定', icon: 'none' });
     }
     this.skipRest();
   },
@@ -1317,10 +1319,22 @@ Page({
     this._restPaused = false;
     this._restRemain = 0;
     this.stopCardTimer();
-    this.setData({
+    // 次数建议只在休息自然走完时顺手套上（步进器数字会变，用户看得见）；重量永远不碰
+    const it = this.items[this.idx];
+    const g = it && it.type === 'strength' ? (it.groups[this._gi] || null) : null;
+    const want = Number(this.data.advReps) || 0;
+    const d = {};
+    if (auto && g && want && want !== (g.reps || 0)) {
+      g.reps = want;
+      this.saveStrength(it);
+      d.reps = g.reps;
+      d.rows = this.rowsOf(it);
+      wx.showToast({ title: '次数按建议调到 ' + g.reps + ' 次', icon: 'none' });
+    }
+    this.setData(Object.assign({
       stage: 'ready', restLeft: 0, restPct: 0, mmss: '0:00', restPaused: false,
       hint: (auto ? '休息结束 · ' : '') + '点环开始第 ' + (this._gi + 1) + ' 组，或先改重量'
-    });
+    }, d));
     this.draw();
     if (auto) wx.vibrateShort({ type: 'heavy' });
   },
