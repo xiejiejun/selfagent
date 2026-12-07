@@ -62,40 +62,49 @@ function buildTimeline() {
         const c = x.confidence == null ? 1 : Number(x.confidence);
         let grams = Number(x.grams) || 0;
         let kcal = Number(x.kcal) || 0;
-        let protein = Number(x.protein) || 0;
-        let fat = Number(x.fat) || 0;
-        let carbs = Number(x.carbs) || 0;
-        // 缺宏量就回算：本地库 + 克数（没克数按份量锚点估）补全碳蛋脂。
-        // macroOk===false 也不再一票否决——库里能算出的必须补上，实在查不到才标 noMacro。
-        let noMacro = false;
-        if (!protein && !fat && !carbs) {
+        // 显式存过 null 的字段不再当 0；只有「压根没这字段」才补算
+        const hasP = x.protein != null, hasF = x.fat != null, hasC = x.carbs != null;
+        let protein = hasP ? Number(x.protein) : null;
+        let fat = hasF ? Number(x.fat) : null;
+        let carbs = hasC ? Number(x.carbs) : null;
+        // 老记录（字段缺失，或旧版把缺失写成了 0）渲染时补算，只补显示，不回写存储
+        const zero = (v) => (v == null || Number(v) === 0);
+        let noMacro = x.macroOk === false;
+        // 品牌项自己没公开宏量，就不许拿本地库的通用值顶上（那是另一种编数据）
+        const brandNoMacro = x.source === 'brand' && x.macroOk === false;
+        if (!brandNoMacro && zero(protein) && zero(fat) && zero(carbs)) {
           const entry = nutrition.byName(x.name);
           if (entry) {
             if (!grams) grams = nutrition.gramsOfPortion(entry, x.portionType || 'fist');
             const mc = nutrition.macroOf(entry, grams);
             protein = mc.protein; fat = mc.fat; carbs = mc.carbs;
             if (!kcal) kcal = mc.kcal;
+            noMacro = false;
           } else {
             noMacro = true;
           }
         }
+        const labelKey = x.labelKey || (x.source === 'brand' ? 'brand' : (x.needConfirm ? 'estimate' : 'local'));
         return {
           name: String(x.name || ''),
           portion: String(x.portion || ''),
           grams,
           kcal,
-          protein,
-          fat,
-          carbs,
+          protein: protein == null ? '' : protein,
+          fat: fat == null ? '' : fat,
+          carbs: carbs == null ? '' : carbs,
           noMacro,
-          low: c < 0.6,
-          est: c >= 0.6 && c < 0.85
+          tag: x.label || (labelKey === 'brand' ? '品牌参考' : (labelKey === 'estimate' ? '估算' : '计算值')),
+          tagKey: labelKey,
+          low: (x.needConfirm != null ? !!x.needConfirm : c < 0.6) && labelKey !== 'estimate',
+          est: labelKey === 'estimate'
         };
       });
       g.logs.push({
         id: l.id, kind: 'meal', isMeal: true, isTrain: false, timeText: engine.fmtTime(l.time),
         meal: String(m.meal || ''),
         kcal: Number(m.totalKcal) || 0,
+        hasEst: items.some(x => x.est),
         items,
         text: items.length ? items.map(x => x.name + (x.portion ? ' ' + x.portion : '')).join(' · ') : (l.content || ''),
         pic: String(m.image || ''),
@@ -422,10 +431,15 @@ Page({
       portion: String(x.portion || ''),
       grams: Number(x.grams) || 0,
       kcal: Number(x.kcal) || 0,
-      protein: Number(x.protein) || 0,
-      fat: Number(x.fat) || 0,
-      carbs: Number(x.carbs) || 0,
+      // 缺失就是缺失，不拿 0 顶替
+      protein: x.protein == null ? null : Number(x.protein),
+      fat: x.fat == null ? null : Number(x.fat),
+      carbs: x.carbs == null ? null : Number(x.carbs),
       confidence: x.confidence == null ? 1 : Number(x.confidence),
+      source: x.source || '',
+      label: x.label || '',
+      labelKey: x.labelKey || '',
+      needConfirm: x.needConfirm != null ? !!x.needConfirm : (x.confidence != null && Number(x.confidence) < 0.6),
       low: x.confidence != null && Number(x.confidence) < 0.6
     }));
     this.setData({ mealEdit: { id, meal: String(l.meta.meal || '一餐'), items }, mealEditAdd: '' });
@@ -484,19 +498,31 @@ Page({
       const entry = nutrition.byName(rawName);
       const name = entry ? entry.name : rawName;
       const grams = Math.max(0, Math.round(Number(x.grams) || 0));
-      // 库命中就按库算宏量；没给克数按份量锚点估，别把碳蛋脂存成 0
+      // 库命中就按库算宏量；没给克数按份量锚点估。库里没有就保留原值，绝不补 0
       const macro = entry ? nutrition.macroOf(entry, grams || nutrition.gramsOfPortion(entry, 'fist'))
-        : { grams, kcal: Math.max(0, Math.round(Number(x.kcal) || 0)), protein: 0, fat: 0, carbs: 0 };
+        : {
+          grams,
+          kcal: Math.max(0, Math.round(Number(x.kcal) || 0)),
+          protein: x.protein == null ? null : Number(x.protein),
+          fat: x.fat == null ? null : Number(x.fat),
+          carbs: x.carbs == null ? null : Number(x.carbs)
+        };
+      const hasMacro = macro.protein != null || macro.fat != null || macro.carbs != null;
       return {
         name,
         portion: grams ? (grams + 'g') : String(x.portion || ''),
         grams: macro.grams,
         kcal: macro.kcal,
         protein: macro.protein, fat: macro.fat, carbs: macro.carbs,
+        macroOk: hasMacro,
         baseKcal: entry ? entry.kcal : (Number(x.kcal) || 0),
         basePortion: String(x.portion || ''),
         factor: 1,
-        confidence: x.confidence == null ? 1 : Math.max(0, Math.min(1, Number(x.confidence)))
+        confidence: x.confidence == null ? 1 : Math.max(0, Math.min(1, Number(x.confidence))),
+        source: x.source || (entry ? 'local' : 'llm'),
+        label: x.label || (entry ? '计算值' : '估算'),
+        labelKey: x.labelKey || (entry ? 'local' : 'estimate'),
+        needConfirm: x.needConfirm != null ? !!x.needConfirm : !entry
       };
     });
     const totalKcal = food.totalOf(items);

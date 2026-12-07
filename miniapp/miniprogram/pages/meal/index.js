@@ -3,8 +3,32 @@ const actions = require('../../libs/actions');
 const store = require('../../libs/store/index');
 const ai = require('../../libs/ai');
 const engine = require('../../libs/engine/index');
+const router = require('../../libs/nutrition-router');
+const flags = require('../../libs/flags');
 
 const CACHE_KEY = 'selfagent_meal_cache_v1';
+const CACHE_DAYS = 30;
+
+// 路由结果的展示字段：把 source/label 翻成 UI 用的 tag / est / low，老字段保持兼容
+function decorate(it, i) {
+  const o = Object.assign({}, it);
+  o.k = it.k || ('r' + Date.now() + '_' + i);
+  o.carbs = it.carb != null ? it.carb : it.carbs;
+  // 候选行还没定价，不显示 0；没有宏量的行也不显示 P/F/C
+  o.macroOk = it.macroOk !== false && !(it.candidates && it.candidates.length) && Number(it.kcal) > 0;
+  o.est = it.labelKey === 'estimate';
+  o.low = !!it.needConfirm && !o.est && !(it.candidates && it.candidates.length);
+  o.needsChoice = !!(it.candidates && it.candidates.length);
+  o.candHint = o.needsChoice ? ('多家候选 · 点选（' + it.candidates.length + '）') : '';
+  o.tag = it.label || '';
+  o.tagKey = it.labelKey || '';
+  o.chips = !!it.chips;
+  o.portion = it.portion || (it.grams ? it.grams + 'g' : '');
+  if (it.needConfirm && it.grams && !o.range) {
+    o.range = Math.round(it.grams * 0.8) + '~' + Math.round(it.grams * 1.4) + 'g';
+  }
+  return o;
+}
 
 function extractJson(text) {
   const s = String(text || '');
@@ -117,9 +141,42 @@ Page({
     wx.compressImage({
       src: path,
       quality: 55,
-      success: (c) => { this.shotPath = c.tempFilePath || path; this.toBase64(this.shotPath); },
-      fail: () => { this.shotPath = path; this.toBase64(path); }
+      success: (c) => { this.shotPath = c.tempFilePath || path; this.detect(this.shotPath); },
+      fail: () => { this.shotPath = path; this.detect(path); }
     });
+  },
+
+  // 第 3 层：视觉只出名字，营养回四层路由算。开关关掉就退回老流程（模型直出营养）
+  detect(path) {
+    if (!flags.on('visionDetect')) { this.toBase64(path); return; }
+    this.md5Of(path, (hash) => {
+      const cache = flags.on('visionCache') ? readCache() : {};
+      const hit = hash ? cache[hash] : null;
+      if (hit && hit.items && hit.items.length && Date.now() - (hit.at || 0) < CACHE_DAYS * 864e5) {
+        this._hash = hash;
+        this.renderFromRouter(hit.items, { cached: true });
+        return;
+      }
+      this.setData({ hint: '识别食物…' });
+      router.resolveItems([], { image: path }).then(list => {
+        if (!list.length) {
+          this.fail(list.error || '没认出食物，换个角度再拍，或用文字记');
+          return;
+        }
+        if (hash && flags.on('visionCache')) {
+          const c = readCache();
+          c[hash] = { at: Date.now(), items: list.map(x => Object.assign({}, x, { chips: false })) };
+          writeCache(c);
+        }
+        this._hash = hash;
+        this.renderFromRouter(list, { cached: false });
+      }).catch(e => this.fail('识别失败：' + ((e && e.errMsg) || e)));
+    });
+  },
+
+  renderFromRouter(list, meta) {
+    const items = (list || []).map((x, i) => decorate(x, i));
+    this.render(items, { meal: this.data.meal }, !!(meta && meta.cached), false);
   },
 
   toBase64(path) {
@@ -182,20 +239,26 @@ Page({
   },
 
   apply(j, cached) {
-    const items = food.visionItems(j);
+    // 老流程（visionDetect 关闭时）：模型直出营养，标注一律按「估算」
+    const raw = food.visionItems(j);
+    const items = raw.map((x, i) => decorate(Object.assign({
+      source: 'llm', label: '估算', labelKey: 'estimate', needConfirm: true
+    }, x), i));
     if (!items.length) {
       this.setData({ busy: false, hint: '', err: '没认出食物，试试对准整盘拍', tip: '也可以直接打字：米饭一碗、鸡胸100g' });
       return;
     }
     this._modelOut = j;
     // 三道校验没过 → 让模型自我修正一次，仍不过就留「待确认」
-    if (items.some(x => x.needFix)) {
+    if (raw.some(x => x.needFix)) {
       this.setData({ busy: true, hint: '数值对不上，让 AI 复核…' });
-      ai.ask({ messages: food.fixMessages(items), max_tokens: 800, temperature: 0.1 })
+      ai.ask({ messages: food.fixMessages(raw), max_tokens: 800, temperature: 0.1 })
         .then(res => {
           const rows = (res && res.ok) ? extractArr(res.text) : null;
-          const next = rows && rows.length ? food.applyFix(items, rows) : items;
-          this.render(next, j, cached, true);
+          const next = rows && rows.length ? food.applyFix(raw, rows) : raw;
+          this.render(next.map((x, i) => decorate(Object.assign({
+            source: 'llm', label: '估算', labelKey: 'estimate', needConfirm: true
+          }, x), i)), j, cached, true);
         })
         .catch(() => this.render(items, j, cached, false));
       return;
@@ -206,20 +269,29 @@ Page({
   render(items, j, cached, fixed) {
     const conf = this.confOf(items);
     const m = food.macroTotal(items);
+    const chooseCount = items.filter(x => x.needsChoice).length;
+    const estCount = items.filter(x => x.est).length;
+    let tip = '';
+    if (cached) tip = '同一张照片用过缓存，没重复请求';
+    else if (fixed) tip = '有两项数值对不上，已让 AI 复核一次';
+    else if (chooseCount) tip = '有 ' + chooseCount + ' 项有多家候选，点一下选具体品牌';
+    else if (estCount) tip = '标「估算」的项准确度较低，可点开改克数';
     this.setData({
       busy: false,
       hint: '',
       err: '',
-      tip: cached ? '同一张照片用过缓存，没重复请求' : (fixed ? '有两项数值对不上，已让 AI 复核一次' : ''),
+      tip,
       items,
       lowConf: items.some(x => x.low),
       hasEst: items.some(x => x.est),
+      macroPartial: items.some(x => x.macroOk === false),
+      macroNone: items.length > 0 && items.every(x => x.macroOk === false),
       totalKcal: m.kcal,
       totalP: m.protein,
       totalF: m.fat,
       totalC: m.carbs,
       conf: conf.text,
-      meal: String(j.meal || '').slice(0, 6) || this.data.meal,
+      meal: String((j && j.meal) || '').slice(0, 6) || this.data.meal,
       editIdx: -1
     });
   },
@@ -275,16 +347,45 @@ Page({
     const items = this.data.items.slice();
     const it = items[i];
     if (!it) return;
-    const next = food.rescale(it, f);
+    let next;
+    if (it.source === 'brand' && Number(it.servingG) > 0) {
+      next = decorate(router.recalc(it, Math.max(1, Math.round(Number(it.servingG) * f))), i);
+    } else {
+      const r = food.rescale(it, f);
+      next = decorate(Object.assign({}, it, r, {
+        source: it.source, label: it.label, labelKey: it.labelKey, servingG: it.servingG
+      }), i);
+    }
     next.k = it.k;
     next.chips = true;
-    next.low = false;   // 用户手动选份量 = 已确认，清掉待确认
+    next.low = false;      // 用户手动选份量 = 已确认
     next.est = false;
+    next.needConfirm = false;
+    next.candidates = null;
     next.confidence = 1;
     items[i] = next;
     food.remember(next.name, next.portion);
     this.sync(items);
     this.setData({ editIdx: i });
+  },
+
+  // 歧义候选：弹出候选让用户点，绝不自动选
+  chooseCandidate(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const it = this.data.items[i];
+    if (!it || !it.candidates || !it.candidates.length) return;
+    const names = it.candidates.slice(0, 6).map(c => c.brand + ' ' + c.name);
+    wx.showActionSheet({
+      itemList: names,
+      success: (r) => {
+        const picked = router.pickCandidate(it, r.tapIndex);
+        if (!picked || picked === it) return;
+        const items = this.data.items.slice();
+        items[i] = decorate(Object.assign({}, picked, { k: it.k, chips: true }), i);
+        this.sync(items);
+        this.setData({ editIdx: i });
+      }
+    });
   },
 
   // 改克数：锚点换出的默认值永远可点按微调
@@ -301,20 +402,23 @@ Page({
     const it = items[i];
     if (i < 0 || !it) return;
     const g = Math.max(1, Math.round(Number(this.data.gramText) || 0));
-    const macro = food.macroAt(it.name, g, it);
+    const m = router.recalc(it, g);
     const baseP = String(it.basePortion || it.portion || '1 份').replace(/\s*≈\s*\d+\s*g.*$/, '');
-    items[i] = Object.assign({}, it, {
-      grams: macro.grams,
-      kcal: macro.kcal,
-      protein: macro.protein,
-      fat: macro.fat,
-      carbs: macro.carbs,
-      portion: baseP + ' ≈ ' + macro.grams + 'g',
+    items[i] = decorate(Object.assign({}, it, {
+      grams: g,
+      kcal: m.kcal,
+      protein: m.protein,
+      fat: m.fat,
+      carb: m.carb != null ? m.carb : m.carbs,
+      carbs: m.carb != null ? m.carb : m.carbs,
+      macroOk: m.protein != null,
+      portion: baseP + ' ≈ ' + g + 'g',
       low: false,
       est: false,
-      macroOk: true,
+      needConfirm: false,
+      candidates: null,
       chips: true
-    });
+    }), i);
     food.remember(items[i].name, items[i].portion);
     this.sync(items);
     this.setData({ gramIdx: -1, gramText: '' });
@@ -337,19 +441,16 @@ Page({
     if (!t) return;
     const parsed = food.parseText(t);
     if (!parsed.length) { wx.showToast({ title: '没看懂，写成「米饭一碗」试试', icon: 'none' }); return; }
-    const add = food.enrichItems(parsed).map((x, i) => Object.assign({}, x, {
-      k: 'a' + Date.now() + '_' + i,
-      low: !!x.needAi,
-      est: false,
-      macroOk: !x.needAi,
-      macroOk: !x.needAi,
-      confText: x.needAi ? '待确认' : (x.byWeight ? '按克重' : ''),
-      chips: false
-    }));
-    const items = this.data.items.concat(add).slice(0, 12);
-    this.sync(items);
-    this.setData({ addOpen: false, addText: '' });
-    this.fillByAI();
+    this.setData({ addOpen: false, addText: '', hint: '查营养…', busy: true });
+    router.resolveItems(parsed).then(list => {
+      const add = (list || []).map((x, i) => decorate(Object.assign({ k: 'a' + Date.now() + '_' + i }, x), i));
+      const items = this.data.items.concat(add).slice(0, 12);
+      this.sync(items);
+      this.setData({ busy: false, hint: '' });
+    }).catch(() => {
+      this.setData({ busy: false, hint: '' });
+      wx.showToast({ title: '没加上，重试一次', icon: 'none' });
+    });
   },
 
   // 本地库没收录 / 只有克重没密度时：让 AI 按克重补热量，补完清掉「待确认」
@@ -389,27 +490,22 @@ Page({
     if (e.detail.key === 'cam') this.toCam();
   },
 
-  // 文字兜底：本地食物库先算，零网络；认不出再加 AI 估
+  // 文字兜底：先本地库，认不出再走第 4 层估算；全程用同一套路由
   estimateText() {
     const t = String(this.data.textInput || '').trim();
     if (!t) return;
     const parsed = food.parseText(t);
     if (!parsed.length) { wx.showToast({ title: '没看懂，写成「米饭一碗，鸡胸100g」', icon: 'none' }); return; }
-    const items = food.enrichItems(parsed).map((x, i) => Object.assign({}, x, {
-      k: 't' + Date.now() + '_' + i,
-      low: !!x.needAi,
-      est: false,
-      macroOk: !x.needAi,
-      confText: x.needAi ? '待确认' : (x.byWeight ? '按克重' : ''),
-      chips: false
-    }));
-    this.sync(items);
-    this.setData({
-      conf: this.confOf(items).text,
-      err: '',
-      tip: items.some(x => x.needAi) ? '' : '本地食物表算的，没联网'
+    this.setData({ busy: true, hint: '查营养…', err: '' });
+    router.resolveItems(parsed).then(list => {
+      if (!list.length) { this.setData({ busy: false, hint: '' }); this.fail('没解析出食物'); return; }
+      this.renderFromRouter(list, { cached: false });
+      const localOnly = list.every(x => x.source === 'local');
+      this.setData({ tip: localOnly ? '本地食物表算的，没联网' : (this.data.tip || '') });
+    }).catch(e => {
+      this.setData({ busy: false, hint: '' });
+      this.fail('处理失败：' + ((e && e.errMsg) || e));
     });
-    this.fillByAI();
   },
 
   // 统一重算合计（克数/宏量/kcal），并同步低置信标记
@@ -422,13 +518,26 @@ Page({
       totalF: m.fat,
       totalC: m.carbs,
       lowConf: items.some(x => x.low),
-      hasEst: items.some(x => x.est)
+      hasEst: items.some(x => x.est),
+      macroPartial: items.some(x => x.macroOk === false),
+      macroNone: items.length > 0 && items.every(x => x.macroOk === false)
     });
   },
 
   save() {
     const items = this.data.items;
     if (!items.length) { wx.showToast({ title: '先加一项食物', icon: 'none' }); return; }
+    // 有候选没选、或热量还是 0，就别写进记录（0 会被统计当真）
+    const pend = items.filter(x => x.needsChoice);
+    if (pend.length) {
+      wx.showModal({ title: '还有候选没选', content: '「' + pend[0].name + '」有多家品牌候选，先点它选具体是哪一款', showCancel: false, confirmText: '知道了' });
+      return;
+    }
+    const noKcal = items.filter(x => !(Number(x.kcal) > 0));
+    if (noKcal.length) {
+      wx.showModal({ title: '这项还没有热量', content: '「' + noKcal[0].name + '」没算出热量，删掉或改下克数再存', showCancel: false, confirmText: '知道了' });
+      return;
+    }
     let image = '';
     if (this.data.keep && this.shotPath) image = this.copyKeep(this.shotPath);
     const avg = this.confOf(items).avg;
@@ -441,7 +550,11 @@ Page({
         protein: x.protein, fat: x.fat, carbs: x.carbs,
         baseKcal: x.baseKcal, basePortion: x.basePortion, factor: x.factor,
         portionType: x.portionType, confidence: x.confidence,
-        macroOk: x.macroOk !== false
+        macroOk: x.macroOk !== false,
+        source: x.source || 'local',
+        label: x.label || '计算值',
+        labelKey: x.labelKey || '',
+        needConfirm: !!x.needConfirm
       })),
       confidence: Math.round(avg * 100) / 100,
       image,

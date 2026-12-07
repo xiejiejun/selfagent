@@ -181,20 +181,35 @@ function addNote(text, opts) {
 /* 饮食：一条 meal 日志，表结构零改动（meta 存明细） */
 function addMeal(input) {
   const o = input || {};
-  const items = (o.items || []).filter(x => x && x.name).map(x => ({
-    name: String(x.name).slice(0, 20),
-    portion: String(x.portion || ''),
-    grams: Math.max(0, Math.round(Number(x.grams) || 0)),
-    kcal: Math.max(0, Math.round(Number(x.kcal) || 0)),
-    protein: Math.round((Number(x.protein) || 0) * 10) / 10,
-    fat: Math.round((Number(x.fat) || 0) * 10) / 10,
-    carbs: Math.round((Number(x.carbs) || 0) * 10) / 10,
-    baseKcal: Math.max(0, Math.round(Number(x.baseKcal) || 0)),
-    basePortion: String(x.basePortion || ''),
-    factor: Number(x.factor) || 1,
-    portionType: String(x.portionType || ''),
-    confidence: x.confidence == null ? 1 : Math.max(0, Math.min(1, Number(x.confidence)))
-  })).slice(0, 12);
+  // 缺失宏量就留空，绝不补 0（0 会被统计当成真实值）
+  const num = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return isFinite(n) ? Math.round(n * 10) / 10 : null;
+  };
+  const items = (o.items || []).filter(x => x && x.name).map(x => {
+    const p = num(x.protein), f = num(x.fat), cb = num(x.carbs);
+    const hasMacro = p != null || f != null || cb != null;
+    return {
+      name: String(x.name).slice(0, 20),
+      portion: String(x.portion || ''),
+      grams: Math.max(0, Math.round(Number(x.grams) || 0)),
+      kcal: Math.max(0, Math.round(Number(x.kcal) || 0)),
+      protein: p,
+      fat: f,
+      carbs: cb,
+      macroOk: x.macroOk !== false && hasMacro,
+      baseKcal: Math.max(0, Math.round(Number(x.baseKcal) || 0)),
+      basePortion: String(x.basePortion || ''),
+      factor: Number(x.factor) || 1,
+      portionType: String(x.portionType || ''),
+      confidence: x.confidence == null ? 1 : Math.max(0, Math.min(1, Number(x.confidence))),
+      source: String(x.source || 'local').slice(0, 8),
+      label: String(x.label || '').slice(0, 8),
+      labelKey: String(x.labelKey || '').slice(0, 12),
+      needConfirm: !!x.needConfirm
+    };
+  }).slice(0, 12);
   const totalKcal = items.reduce((a, x) => a + x.kcal, 0);
   const meal = String(o.meal || '').slice(0, 6);
   const now = new Date();

@@ -64,13 +64,14 @@
             <text class="mh-l">{{lg.meal || '一餐'}}</text>
             <text class="mh-k">约 {{lg.kcal}}</text>
             <text class="mh-u">kcal</text>
+            <text class="mh-est" wx:if="{{lg.hasEst}}">含估算</text>
             <text class="mh-edit" data-id="{{lg.id}}" catchtap="openMealEdit">编辑</text>
           </view>
           <view class="mitem" wx:for="{{lg.items}}" wx:for-item="mi" wx:for-index="mii" wx:key="name" data-id="{{lg.id}}" bindtap="openMealEdit">
             <view class="mi-h">
               <text class="mn {{mi.low ? 'low' : ''}}">{{mi.name}}</text>
+              <text class="ntag ntag-{{mi.tagKey}}" wx:if="{{mi.tag}}">{{mi.tag}}</text>
               <text class="mlow" wx:if="{{mi.low}}">待确认</text>
-              <text class="mest" wx:elif="{{mi.est}}">估算</text>
               <text class="mp">{{mi.grams ? mi.grams + 'g' : mi.portion}}</text>
               <text class="mk2">{{mi.kcal}}<text class="mku"> kcal</text></text>
             </view>

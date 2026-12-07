@@ -360,3 +360,15 @@
 }
 .mg-t { display: block; font-size: 30rpx; font-weight: 600; color: #1A2321; }
 .mg-s { display: block; margin-top: 8rpx; font-size: 24rpx; color: #9AA5A1; line-height: 1.6; }
+
+/* 营养来源标签：品牌参考 / 计算值 / 估算（三色在 app.wxss 定义） */
+.rname { display: flex; align-items: center; gap: 10rpx; max-width: 100%; }
+.rnote {
+  display: block;
+  margin: -8rpx 0 12rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #9AA5A1;
+}
+.row.choice .rn { color: #1A2321; }
+.mpart { display: block; margin-top: 10rpx; font-size: 22rpx; color: #A87400; }

@@ -441,3 +441,15 @@
   margin-top: 24rpx;
 }
 .me-save:active { background: #0E8A7C; }
+
+/* 含估算的餐次：只在展示上区分，不进精确趋势 */
+.mh-est {
+  margin-left: 10rpx;
+  font-size: 20rpx;
+  line-height: 28rpx;
+  padding: 0 10rpx;
+  border-radius: 999rpx;
+  color: #8A5B00;
+  background: #FFF7E6;
+  border: 1rpx solid #F5E3BD;
+}

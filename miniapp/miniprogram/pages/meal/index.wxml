@@ -89,7 +89,7 @@
       </view>
 
       <!-- 宏量：蛋白 / 脂肪 / 碳水 -->
-      <view class="macros">
+      <view class="macros" wx:if="{{!macroNone}}">
         <view class="macro">
           <text class="mc-v">P {{totalP}}</text>
           <text class="mc-u">蛋白 g</text>
@@ -103,6 +103,7 @@
           <text class="mc-u">碳水 g</text>
         </view>
       </view>
+      <text class="mpart" wx:if="{{macroPartial}}">有项未公开宏量，合计只加已知值，会偏低</text>
 
       <view class="mealrow">
         <text class="mr-l">餐次</text>
@@ -111,13 +112,16 @@
 
       <view class="rows">
         <block wx:for="{{items}}" wx:for-item="it" wx:for-index="i" wx:key="k">
-          <view class="row {{it.low ? 'low' : ''}} {{it.est ? 'est' : ''}}" data-i="{{i}}" bindtap="toggleItem">
+          <view class="row {{it.low ? 'low' : ''}} {{it.est ? 'est' : ''}} {{it.needsChoice ? 'choice' : ''}}" data-i="{{i}}" bindtap="toggleItem">
             <view class="rl">
-              <text class="rn">{{it.name}}</text>
+              <view class="rname">
+                <text class="rn">{{it.name}}</text>
+                <text class="ntag ntag-{{it.tagKey}}" wx:if="{{it.tag}}">{{it.tag}}</text>
+              </view>
               <text class="rp" wx:if="{{!it.low}}">{{it.portion}}</text>
               <text class="rp" wx:else>{{it.range || it.portion}}</text>
-              <text class="rest" wx:if="{{it.est}}">估算</text>
-              <text class="rwarn" wx:if="{{it.low}}">待确认</text>
+              <text class="rwarn" wx:if="{{it.needsChoice}}" data-i="{{i}}" catchtap="chooseCandidate">{{it.candHint || '多家候选 · 点选'}}</text>
+              <text class="rwarn" wx:elif="{{it.low}}">待确认</text>
               <text class="rok" wx:if="{{it.confText && !it.low}}">{{it.confText}}</text>
             </view>
             <view class="rr">
@@ -127,6 +131,7 @@
             </view>
             <text class="rx" data-i="{{i}}" catchtap="delItem">✕</text>
           </view>
+          <text class="rnote" wx:if="{{it.note}}">{{it.note}}</text>
           <view class="chips" wx:if="{{it.chips}}">
             <text class="chip {{it.factor === 0.5 ? 'on' : ''}}" data-i="{{i}}" data-f="0.5" catchtap="setFactor">少半份</text>
             <text class="chip {{it.factor === 1 ? 'on' : ''}}" data-i="{{i}}" data-f="1" catchtap="setFactor">标准</text>
@@ -158,8 +163,8 @@
         <text class="cdots">{{conf}}</text>
         <text class="ctx">置信度{{lowConf ? ' · 标黄的项确认一下' : (hasEst ? ' · 淡黄的按估算值' : '')}}</text>
       </view>
-      <text class="cnote">AI 一次给出克数与宏量，本地做能量守恒和库值校验；校验不过的标「待确认」，熟食物会记住同名的值</text>
-      <text class="c-src">数据来源：AI 估算，仅供参考</text>
+      <text class="cnote">品牌成品菜查品牌参考值，普通食材按食物表算，两者都没有才让 AI 估算；估算项都标了「估算」，可点开改克数</text>
+      <text class="c-src">数据来源：品牌公开营养表 / 本地食物表 / AI 估算，仅供参考</text>
 
       <text class="c-corr" bindtap="hintEdit" wx:if="{{editIdx < 0}}">份量或克数不准？点上面任一项改一下</text>
 

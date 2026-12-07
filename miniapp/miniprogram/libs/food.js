@@ -170,7 +170,13 @@ function parseText(text) {
     const grams = gramsOf(rest);
     if (!base) {
       if (/^\d+\s*(kcal|千卡|大卡)/i.test(s)) return;
-      const cleaned = s.replace(UNIT_RE, '').replace(CN_RE, '').replace(/半|斤/g, '').trim() || s.slice(0, 12);
+      // 只摘「数字 + 单位」，不能见「克」就删——「巧克力」会被做成「巧力」
+      // 只摘「数字 + 单位」和份量词，绝不单独删「克」——「巧克力」会被做成「巧力」
+      const cleaned = s
+        .replace(/\d+(?:\.\d+)?\s*(?:g|G|克|公克|kg|KG|千克|公斤|ml|ML|毫升|斤)/g, '')
+        .replace(/(碗|盘|份|个|杯|根|片|把|瓶|勺|块|毫升|ml|ML)/g, '')
+        .replace(new RegExp(CN_RE.source, 'g'), '')
+        .replace(/半/g, '').trim() || s.slice(0, 12);
       items.push({
         name: cleaned.slice(0, 12),
         portion: grams ? (grams + ' g') : '',

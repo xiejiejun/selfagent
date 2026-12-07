@@ -224,3 +224,28 @@ textarea:focus {
 }
 .tb-btn:active { transform: scale(0.96); }
 .tb-btn.solid { background: var(--c-primary); color: #FFFFFF; }
+/* 营养来源三色标签：品牌参考 / 计算值 / 估算。全站只在这里定义一次 */
+.ntag {
+  flex: none;
+  font-size: 20rpx;
+  line-height: 30rpx;
+  padding: 0 10rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid transparent;
+  white-space: nowrap;
+}
+.ntag-brand {
+  color: var(--c-primary);
+  background: var(--c-primary-soft);
+  border-color: #D3EDE8;
+}
+.ntag-local {
+  color: var(--c-text-2);
+  background: #F4F6F5;
+  border-color: var(--c-line);
+}
+.ntag-estimate {
+  color: #8A5B00;
+  background: #FFF7E6;
+  border-color: #F5E3BD;
+}
