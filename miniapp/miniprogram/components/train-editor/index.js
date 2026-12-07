@@ -6,9 +6,10 @@ const cloudurl = require('../../libs/cloudurl');
 const TAGS = ['', 'warm', 'drop', 'super'];
 const TAG_LABEL = { '': '', warm: '热身', drop: '递减', side: '每侧', super: '超级组' };
 
-function toRow(g, i) {
+function toRow(g, i, rid) {
   return {
     no: i + 1,
+    rid: rid || ('r' + (i + 1)),
     reps: g.reps || 0,
     weight: g.weight || 0,
     wText: g.weight ? String(g.weight) : '0',
@@ -51,7 +52,9 @@ Component({
     demoSteps: [],
     demoOpen: false,
     demoClip: '',
-    demoErr: false
+    demoErr: false,
+    // 加组后滚到这一组的 id；空串表示不滚
+    scrollTo: ''
   },
 
   observers: {
@@ -72,6 +75,7 @@ Component({
         ? String(ex.s).split('\n').map(x => x.trim()).filter(x => x).slice(0, 4)
         : [];
       const hasClip = !!exId && typeof CLIP.has === 'function' && CLIP.has(exId);
+      this._rid = isCardio ? 0 : gs.length;
       this.setData({
         name: payload.name || '',
         mode: isCardio ? 'cardio' : 'strength',
@@ -82,7 +86,8 @@ Component({
         split,
         // 「上一次」提示：只在新增动作时有，编辑既有动作不带
         lastText: isCardio ? '' : (payload.lastText || ''),
-        rows: isCardio ? [] : gs.map(toRow),
+        rows: isCardio ? [] : gs.map((g, i) => toRow(g, i, 'r' + (i + 1))),
+        scrollTo: '',
         exId,
         canDemo: !isCardio && !!(hasClip || steps.length),
         demoSub: [ex && ex.p, (ex && ex.e) || '自重'].filter(x => x).join(' · '),
@@ -245,8 +250,10 @@ Component({
       const rows = this.data.rows.slice();
       const last = rows[rows.length - 1] || { reps: 10, weight: 0 };
       const split = this.data.split;
+      const rid = 'r' + (++this._rid);
       rows.push({
         no: rows.length + 1,
+        rid,
         reps: last.reps,
         weight: last.weight,
         wText: String(last.weight || 0),
@@ -256,7 +263,8 @@ Component({
         rText: String((split ? last.rw : last.weight) || 0),
         done: false, warmup: false, rpe: 0, sec: 0, tag: '', tagLabel: ''
       });
-      this.setData({ rows });
+      // 加完直接把新组滚进视野，不用手动滑；加组按钮本身已固定在页脚上方
+      this.setData({ rows, scrollTo: 'set-' + rid });
     },
 
     delSet(e) {
@@ -268,7 +276,7 @@ Component({
       const rows = this.data.rows.slice();
       rows.splice(i, 1);
       rows.forEach((r, k) => { r.no = k + 1; });
-      this.setData({ rows });
+      this.setData({ rows, scrollTo: i >= rows.length ? 'set-' + rows[rows.length - 1].rid : this.data.scrollTo });
     },
 
     save() {

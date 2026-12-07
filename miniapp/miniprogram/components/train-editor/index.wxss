@@ -37,10 +37,15 @@
 .title { font-size: 32rpx; font-weight: 600; color: #14181A; }
 .x { font-size: 34rpx; color: #8A9490; padding: 4rpx 10rpx; }
 
-/* 内容区必须能被 flex 压缩：漏了 min-height:0 时 body 会按内容撑开、被 sheet 的 86vh 截断，组数一多就滚不动 */
+/* 内容区必须能被 flex 压缩：漏了 min-height:0 时 body 会按内容撑开、被 sheet 的 86vh 截断，组数一多就滚不动。
+   改成 scroll-view 是为了加组后能 scroll-into-view 滚到新组；高度靠 flex:1 + min-height:0（与 pages/picker 的 .list 同款写法），
+   别写 height:0，否则某些基础库下会被压成 0 高 */
 .body {
-  padding: 8rpx 32rpx 24rpx; flex: 1 1 auto; min-height: 0;
-  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 8rpx 32rpx 20rpx;
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .lasttip {
@@ -203,6 +208,8 @@
 .chip.on { color: #12A594; border-color: #12A594; background: #F0FAF7; }
 .chip.del { color: #B6BEBB; border-color: transparent; background: #EFF2F1; }
 
+/* 加组条：固定在滚动区之外，永远点得到 */
+.addbar { flex: 0 0 auto; padding: 0 32rpx 10rpx; }
 .addset {
   display: block;
   height: 64rpx;
@@ -212,7 +219,6 @@
   color: #12A594;
   background: #F2F8F6;
   border-radius: 12rpx;
-  margin-bottom: 16rpx;
 }
 
 .actions {
