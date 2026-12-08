@@ -124,7 +124,7 @@ function ask(opts) {
           temperature: o.temperature == null ? 0.4 : o.temperature,
           max_tokens: o.max_tokens || 400
         },
-        timeout: 20000,
+        timeout: 45000,
         success(res) {
           const r = res.data || {};
           const text = (((r.choices || [])[0] || {}).message || {}).content || '';

@@ -136,13 +136,31 @@ Page({
     if (src) this.recognize(src);
   },
 
+  // 视觉链路最耗时的是「上传 + 模型看图」，长边压到 1280 能省一半以上；
+  // 只压质量不缩尺寸时，1200×2600 的照片照样让 VLM 超时
   recognize(path) {
     this.setData({ busy: true, hint: '压缩图片…' });
-    wx.compressImage({
+    const shrink = (w, h) => {
+      if (!(w > 0) || !(h > 0)) return null;
+      const long = Math.max(w, h);
+      if (long <= 1280) return null;
+      const r = 1280 / long;
+      return { w: Math.round(w * r), h: Math.round(h * r) };
+    };
+    const go = (size) => {
+      const opts = {
+        src: path,
+        quality: 55,
+        success: (c) => { this.shotPath = c.tempFilePath || path; this.detect(this.shotPath); },
+        fail: () => { this.shotPath = path; this.detect(path); }
+      };
+      if (size && size.w && size.h) { opts.compressedWidth = size.w; opts.compressedHeight = size.h; }
+      wx.compressImage(opts);
+    };
+    wx.getImageInfo({
       src: path,
-      quality: 55,
-      success: (c) => { this.shotPath = c.tempFilePath || path; this.detect(this.shotPath); },
-      fail: () => { this.shotPath = path; this.detect(path); }
+      success: (i) => go(shrink(i && i.width, i && i.height)),
+      fail: () => go(null)
     });
   },
 
@@ -319,6 +337,9 @@ Page({
     if (/domain list|合法域名|url not in/i.test(err)) {
       err = '自定义 API 域名没加白名单，请求被拦截';
       tip = '把域名加进后台 request 合法域名；开发阶段可勾选「不校验合法域名」';
+    } else if (/request:fail timeout|errMsg.*timeout|timed out|超时/i.test(err) && !/-504003|timed out after 3 seconds/i.test(err)) {
+      err = 'AI 超时了（图太大或模型排队）';
+      tip = '再试一次通常能过；还不行就先把图裁小一圈，或直接用文字记';
     } else if (/-504003|timed out after 3 seconds/i.test(err)) {
       err = '云端 aiProxy 3 秒超时';
       tip = '配好自定义 API，或把 aiProxy 超时改成 45 秒；也可以先用文字记';

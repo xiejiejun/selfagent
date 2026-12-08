@@ -13,7 +13,7 @@ const db = cloud.database();
 
 const DAILY_LIMIT = 30;
 const CACHE_DAYS = 30;
-const AI_TIMEOUT = 12000;
+const AI_TIMEOUT = 18000;
 
 function post(url, headers, body, timeout) {
   return new Promise((resolve, reject) => {
@@ -202,7 +202,7 @@ exports.main = async (event) => {
     try {
       const r = await cloud.callFunction({
         name: 'aiProxy',
-        data: { messages: visionMessages, model: model || '', max_tokens: 700, temperature: 0.1 }
+        data: { messages: visionMessages, model: model || '', max_tokens: 520, temperature: 0.1 }
       });
       const out = (r && r.result) || {};
       if (!out.ok) return { ok: false, code: 'nocfg', error: '视觉模型未配置：' + (out.error || '') };
@@ -216,7 +216,7 @@ exports.main = async (event) => {
   try {
     const r = await post(base.replace(/\/$/, '') + '/chat/completions',
       { Authorization: 'Bearer ' + key },
-      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 700 },
+      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 520 },
       AI_TIMEOUT);
     text = (((r.choices || [])[0] || {}).message || {}).content || '';
   } catch (e) {
