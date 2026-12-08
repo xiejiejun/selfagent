@@ -1,4 +1,5 @@
 const food = require('../../libs/food');
+const imgprep = require('../../libs/imgprep');
 const actions = require('../../libs/actions');
 const store = require('../../libs/store/index');
 const ai = require('../../libs/ai');
@@ -122,6 +123,7 @@ Page({
     const st = store.getSettings() || {};
     const c = ai.cfg();
     const src = q && q.src ? decodeURIComponent(q.src) : '';
+    this._prepped = !!(q && String(q.prepped || '') === '1');   // 上游已压过，别再压一次
     this.setData({
       date,
       meal: nowMeal(),
@@ -136,32 +138,16 @@ Page({
     if (src) this.recognize(src);
   },
 
-  // 视觉链路最耗时的是「上传 + 模型看图」，长边压到 1280 能省一半以上；
-  // 只压质量不缩尺寸时，1200×2600 的照片照样让 VLM 超时
+  // 任何来源（相机/相册/重试）都先过长边 1280 的预处理，否则相册原图会让视觉超时。
+  // 相册在上游（cam 页）已经压过时带 prepped=1，这里不压第二次，避免画质二次损失。
   recognize(path) {
     this.setData({ busy: true, hint: '压缩图片…' });
-    const shrink = (w, h) => {
-      if (!(w > 0) || !(h > 0)) return null;
-      const long = Math.max(w, h);
-      if (long <= 1280) return null;
-      const r = 1280 / long;
-      return { w: Math.round(w * r), h: Math.round(h * r) };
+    const go = (p) => {
+      this.shotPath = p || path;
+      this.detect(this.shotPath);
     };
-    const go = (size) => {
-      const opts = {
-        src: path,
-        quality: 55,
-        success: (c) => { this.shotPath = c.tempFilePath || path; this.detect(this.shotPath); },
-        fail: () => { this.shotPath = path; this.detect(path); }
-      };
-      if (size && size.w && size.h) { opts.compressedWidth = size.w; opts.compressedHeight = size.h; }
-      wx.compressImage(opts);
-    };
-    wx.getImageInfo({
-      src: path,
-      success: (i) => go(shrink(i && i.width, i && i.height)),
-      fail: () => go(null)
-    });
+    if (this._prepped) { go(path); return; }
+    imgprep.shrink(path).then(p => go(p || path)).catch(() => go(path));
   },
 
   // 第 3 层：视觉只出名字，营养回四层路由算。开关关掉就退回老流程（模型直出营养）

@@ -1,3 +1,5 @@
+const imgprep = require('../../libs/imgprep');
+
 Page({
   data: { ok: true, flash: 'off', src: 'food', tip: '', fbT: '', hasText: true },
 
@@ -44,18 +46,30 @@ Page({
       sizeType: ['compressed'],
       success: (res) => {
         const f = res.tempFiles && res.tempFiles[0];
-        if (f) this.go(f.tempFilePath);
+        if (!f) return;
+        // 相册走的是用户自己的原图（常见 3000–4000 长边），先统一压到长边 1280
+        // 再交给识别；相机源图片小，回家后再压会让画质二次下降
+        wx.showLoading({ title: '处理图片', mask: true });
+        imgprep.shrink(f.tempFilePath).then(p => {
+          wx.hideLoading();
+          this.go(p || f.tempFilePath, true);
+        }).catch(() => {
+          wx.hideLoading();
+          this.go(f.tempFilePath, true);
+        });
       }
     });
   },
 
   // 拍完按来源路由：食物 → 热量识别；器械/场地 → 动作库的以图搜动作
-  go(path) {
+  go(path, prepped) {
     if (this.src === 'equip') {
       wx.navigateTo({ url: '/pages/library/index?img=' + encodeURIComponent(path) + '&vision=1' });
       return;
     }
-    wx.navigateTo({ url: '/pages/meal/index?src=' + encodeURIComponent(path) + '&auto=1' });
+    wx.navigateTo({
+      url: '/pages/meal/index?src=' + encodeURIComponent(path) + '&auto=1' + (prepped ? '&prepped=1' : '')
+    });
   },
 
   toText() {
