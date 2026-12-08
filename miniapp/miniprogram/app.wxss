@@ -244,6 +244,11 @@ textarea:focus {
   background: #F4F6F5;
   border-color: var(--c-line);
 }
+.ntag-param {
+  color: #5B6B7A;
+  background: #F1F5F8;
+  border-color: #DDE6EE;
+}
 .ntag-estimate {
   color: #8A5B00;
   background: #FFF7E6;

@@ -54,7 +54,17 @@ function todayKey() {
   return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
 }
 
-// 只保留名字/置信度/份量提示，模型多给的热量一律丢掉
+// 只保留描述性字段（名字/备选名/类别/脂肪/做法/容器/占比/份量），模型多给的热量一律丢掉
+const CAT_OK = ['protein', 'staple', 'veg', 'fruit', 'dairy', 'fat', 'snack', 'dish', 'drink'];
+const FAT_OK = ['low', 'mid', 'high'];
+const COOK_OK = ['raw', 'steam', 'boil', 'stirfry', 'braise', 'fried', 'grill', 'mix'];
+const BOX_OK = ['plate', 'bowl', 'box', 'cup', 'hand', 'spoon'];
+
+function pick(v, ok, def) {
+  const s = String(v || '').trim().toLowerCase();
+  return ok.indexOf(s) >= 0 ? s : def;
+}
+
 function sanitizeList(j) {
   const rows = (j && j.items) || [];
   const out = [];
@@ -65,9 +75,22 @@ function sanitizeList(j) {
     let conf = Number(it.confidence);
     if (!isFinite(conf)) conf = 0.6;
     conf = Math.max(0, Math.min(1, conf));
+    const alts = (Array.isArray(it.alternatives) ? it.alternatives : [])
+      .map(a => String(a || '').replace(/\s+/g, '').slice(0, 10))
+      .filter(a => a && a !== name)
+      .slice(0, 3);
+    let ratio = Number(it.containerRatio);
+    if (!isFinite(ratio) || ratio <= 0) ratio = 0;
+    ratio = Math.max(0, Math.min(1, ratio));
     out.push({
       name,
       confidence: Math.round(conf * 100) / 100,
+      alternatives: alts,
+      category: pick(it.category, CAT_OK, ''),
+      fatLevel: pick(it.fatLevel, FAT_OK, ''),
+      cookMethod: pick(it.cookMethod, COOK_OK, ''),
+      container: pick(it.container, BOX_OK, ''),
+      containerRatio: Math.round(ratio * 100) / 100,
       portionHint: String(it.portionHint || it.portion || '').slice(0, 12)
     });
   });
@@ -76,16 +99,21 @@ function sanitizeList(j) {
 
 function visionPrompt() {
   return [
-    '你在看一张饮食照片。只做一件事：列出画面里看得见的每一样食物。',
+    '你在看一张饮食照片。只做一件事：把画面里看得见的每一样食物，描述成能查营养表的「结构化字段」。',
     '只输出 JSON，不要解释、不要代码块：',
-    '{"isFood":true,"items":[{"name":"鸡胸肉","confidence":0.9,"portionHint":"一掌心"}],"note":""}',
+    '{"isFood":true,"items":[{"name":"牛腩","alternatives":["炖牛肉","牛肉块"],"category":"protein","fatLevel":"high","cookMethod":"braise","container":"plate","containerRatio":0.5,"portionHint":"约半盘","confidence":0.85}],"note":""}',
     '规则：',
     '1. 逐个列出：主料、配菜、肉、调味料都算独立一项，最多 8 样；不要写复合名（别写「牛肉面」，拆成「面条」「牛肉」「红油辣子」）。',
-    '2. name 用食物通用名，不超过 10 个字；带做法的可以写做法（如「红烧牛肉」）。',
-    '3. confidence 是 0-1：看清了给 0.85 以上，拿不准 0.5-0.75，看不清 0.3-0.5。',
-    '4. portionHint 只写参照物（一掌心/一拳/一碗/一碟/一个），不知道就留空。',
-    '5. 【绝对禁止】不要输出热量、卡路里、蛋白质、脂肪、碳水、克数，一个字都不要写；营养由客户端另算。',
-    '6. 画面不是食物 → {"isFood":false,"items":[]}。'
+    '2. name 用食物通用名，不超过 10 个字，别加括号备注（要写「番茄炒蛋」而不是「番茄炒蛋（少油）」）。',
+    '3. alternatives 给 0-3 个你看图时想到的备选叫法（同义、俗称、缩写），不要和 name 重复，每个不超过 8 个字。',
+    '4. category 只能取一个：protein(肉蛋鱼豆制品) / staple(米面主食) / veg(蔬菜菌菇) / fruit / dairy(奶制品) / fat(油坚果) / snack(糕点零食) / dish(汤羹混合菜) / drink。',
+    '5. fatLevel 只能取 low/mid/high：看部位和油光，五花牛腩培根炸物给 high，鸡胸鱼肉豆腐给 low。',
+    '6. cookMethod 只能取 raw/steam/boil/stirfry/braise/fried/grill/mix：炸煎酥给 fried，红烧卤焖炖给 braise，炒给 stirfry，蒸给 steam，煮汤粥给 boil，烤给 grill，凉拌生食给 raw，看不出来给 mix。',
+    '7. container 是盛放容器，只能取 plate(餐盘) / bowl(碗) / box(打包盒) / cup(杯) / hand(手抓) / spoon(汤匙)；containerRatio 是食物占这个容器可见面积的比，0-1，估不准就给 0。',
+    '8. portionHint 只写参照物（一掌心/一拳/一碗/一碟/一个），不知道就留空。',
+    '9. confidence 是 0-1：看清了给 0.85 以上，拿不准 0.5-0.75，看不清 0.3-0.5。',
+    '10. 【绝对禁止】不要输出热量、卡路里、蛋白质、脂肪、碳水、克数，一个字都不要写；营养由客户端另算。',
+    '11. 画面不是食物 → {"isFood":false,"items":[]}。'
   ].join('\n');
 }
 
@@ -174,7 +202,7 @@ exports.main = async (event) => {
     try {
       const r = await cloud.callFunction({
         name: 'aiProxy',
-        data: { messages: visionMessages, model: model || '', max_tokens: 400, temperature: 0.1 }
+        data: { messages: visionMessages, model: model || '', max_tokens: 700, temperature: 0.1 }
       });
       const out = (r && r.result) || {};
       if (!out.ok) return { ok: false, code: 'nocfg', error: '视觉模型未配置：' + (out.error || '') };
@@ -188,7 +216,7 @@ exports.main = async (event) => {
   try {
     const r = await post(base.replace(/\/$/, '') + '/chat/completions',
       { Authorization: 'Bearer ' + key },
-      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 400 },
+      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 700 },
       AI_TIMEOUT);
     text = (((r.choices || [])[0] || {}).message || {}).content || '';
   } catch (e) {

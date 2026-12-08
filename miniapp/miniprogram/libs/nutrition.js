@@ -420,7 +420,131 @@ function searchNames(q) {
   return DB.filter(r => r[0].indexOf(n) >= 0 || n.indexOf(r[0]) >= 0).slice(0, 12).map(r => r[0]);
 }
 
+
+/* ---------------- 参数化层：类别 × 脂肪等级 × 烹饪 ---------------- */
+// 菜名有限、食物无限。用「类别 + 脂肪等级 + 烹饪方式」当查表键，30 行覆盖长尾。
+// 数值是每 100g 可食部的基准，烹饪系数整体乘上去（炸鸡 ×1.6 后蛋白 25.6 / 脂肪 28.8，
+// 与常见炸鸡表一致），kcal 永远由 4P+9F+4C 现算，保证自洽。
+const PARAM = {
+  protein: { low: [22, 2, 1], mid: [20, 8, 1], high: [16, 18, 2] },
+  staple:  { low: [2.5, 0.5, 18], mid: [3, 1, 26], high: [5, 6, 34] },
+  veg:     { low: [2, 0.3, 4], mid: [2.5, 2.5, 5], high: [3, 7, 6] },
+  fruit:   { low: [0.6, 0.2, 10], mid: [0.8, 0.4, 15], high: [1, 2, 20] },
+  dairy:   { low: [3, 1, 5], mid: [3, 3, 5], high: [12, 20, 4] },
+  fat:     { low: [10, 40, 12], mid: [20, 50, 16], high: [8, 60, 20] },
+  snack:   { low: [5, 5, 25], mid: [6, 15, 45], high: [6, 25, 52] },
+  dish:    { low: [7, 3, 7], mid: [9, 9, 10], high: [12, 18, 9] },
+  drink:   { low: [0, 0, 3], mid: [1, 1, 8], high: [1.5, 3, 12] }
+};
+
+const COOK = { raw: 1, steam: 0.95, boil: 1, stirfry: 1.15, braise: 1.25, fried: 1.6, grill: 1.2, mix: 1.1 };
+const COOK_CN = { raw: '生/凉拌', steam: '蒸', boil: '煮/汤', stirfry: '炒', braise: '红烧/卤', fried: '炸/煎', grill: '烤', mix: '烩' };
+
+// 容器基准克重 × 占容器比例（比「一碟」这种 6 档锚点细得多）
+const CONTAINER = { plate: 350, bowl: 350, box: 500, cup: 250, hand: 180, spoon: 15 };
+const CONTAINER_CN = { plate: '餐盘', bowl: '碗', box: '打包盒', cup: '杯', hand: '手掌', spoon: '勺' };
+
+// 名字 → 烹饪方式 / 脂肪等级（VLM 没给结构化字段时的兜底，老缓存也能用）
+const COOK_WORD = [
+  ['fried', /炸|油爆|酥|煎|锅贴|生煎|油条/],
+  ['braise', /红烧|卤|焖|炖|煨|酱|扒/],
+  ['stirfry', /炒|爆炒|干煸|炝/],
+  ['steam', /蒸/],
+  ['boil', /煮|白灼|汆|汤|粥|羹|涮|汆/],
+  ['grill', /烤|烧|炙|焖炉/],
+  ['raw', /生|凉拌|沙拉|刺身|拌/]
+];
+
+function cookOfName(name) {
+  const s = String(name || '');
+  for (let i = 0; i < COOK_WORD.length; i++) if (COOK_WORD[i][1].test(s)) return COOK_WORD[i][0];
+  return 'mix';
+}
+
+const CAT_WORD = [
+  ['protein', /肉|牛|猪|羊|鸡|鸭|鹅|鱼|虾|蟹|蛋|豆腐|排骨|肥肠|翅|腿|胸|腩|肋|舌|肚|血/],
+  ['staple', /饭|面|粉|粥|馒头|饺|饼|面包|吐司|米线|意面|年糕|粽|油条|烧麦|肠粉|糯米/],
+  ['veg', /菜|瓜|茄|椒|萝卜|菇|笋|菠菜|生菜|西兰花|芹|葱|韭|藕|豆芽|木耳|海带/],
+  ['fruit', /果|莓|桃|梨|橙|蕉|葡萄|西瓜|芒果|柚|柠|荔枝|龙眼/],
+  ['dairy', /奶|芝士|奶酪|拿铁|卡布/],
+  ['fat', /油|坚果|花生|核桃|芝麻|杏仁|腰果|瓜子/],
+  ['drink', /咖啡|茶|可乐|汽水|奶茶|果汁|啤酒|酒|豆浆|饮料/],
+  ['snack', /饼干|蛋糕|薯片|巧克力|冰淇淋|蛋挞|甜筒|爆米花|糖/],
+  ['dish', /汤|羹|沙拉|锅|煲|火锅|拌|卤|串/]
+];
+
+function catOfName(name) {
+  const s = String(name || '');
+  for (let i = 0; i < CAT_WORD.length; i++) if (CAT_WORD[i][1].test(s)) return CAT_WORD[i][0];
+  return '';
+}
+
+function fatOfName(name) {
+  const s = String(name || '');
+  if (/五花|牛腩|肥肠|培根|奶酪|芝士|黄油|奶油|猪皮|肘子|筋头/.test(s)) return 'high';
+  if (/清蒸|水煮|白灼|凉拌|生|脱脂|鸡胸|蛋白|虾|鱼肉|豆腐/.test(s)) return 'low';
+  return '';
+}
+
+// 归一化类别名：VLM 可能给 chinese / English，统一到 9 类
+const CAT_ALIAS = {
+  meat: 'protein', egg: 'protein', fish: 'protein', bean: 'protein', tofu: 'protein',
+  grain: 'staple', rice: 'staple', noodle: 'staple', bread: 'staple', potato: 'staple',
+  vegetable: 'veg', green: 'veg', mushroom: 'veg',
+  fruit: 'fruit', dairy: 'dairy', milk: 'dairy',
+  oil: 'fat', nut: 'fat', nuts: 'fat',
+  snack: 'snack', dessert: 'snack', soup: 'dish', dish: 'dish', mixed: 'dish', drink: 'drink'
+};
+
+/** 归类：优先用 VLM 给的 category/fatLevel/cookMethod，缺哪个补哪个 */
+function classify(name, hints) {
+  const h = hints || {};
+  let category = CAT_ALIAS[String(h.category || '').toLowerCase()] || String(h.category || '').toLowerCase();
+  if (!PARAM[category]) {
+    // 名字里的实物词优先（「炸鸡」是蛋白不是「成品菜」），再退到库里的类别
+    const w = catOfName(name);
+    const e = byName(name);
+    category = w || (e ? e.cat : 'dish');
+  }
+  let fatLevel = String(h.fatLevel || '').toLowerCase();
+  if (!/^(low|mid|high)$/.test(fatLevel)) {
+    fatLevel = fatOfName(name);
+    if (!fatLevel) {
+      const e = byName(name);
+      const f = e ? e.f : 8;
+      fatLevel = f <= 3 ? 'low' : (f <= 10 ? 'mid' : 'high');
+    }
+  }
+  let cookMethod = String(h.cookMethod || '').toLowerCase();
+  if (!COOK[cookMethod]) cookMethod = cookOfName(name);
+  // 明确的「炸 / 蒸」再压一层：名字比模型猜测更稳
+  const w = cookOfName(name);
+  if (w === 'fried' && cookMethod !== 'fried') cookMethod = 'fried';
+  if ((w === 'steam' || w === 'boil') && /蒸|煮|白灼|水煮/.test(String(name))) fatLevel = 'low';
+  return { category, fatLevel, cookMethod };
+}
+
+/** 查参数表：返回每 100g 的 p/f/c/kcal */
+function paramOf(category, fatLevel, cookMethod) {
+  const c = PARAM[category] ? category : 'dish';
+  const row = (PARAM[c] && PARAM[c][fatLevel]) || PARAM[c].mid;
+  const cf = COOK[cookMethod] || 1;
+  const p = Math.min(35, Math.round(row[0] * cf * 10) / 10);
+  const f = Math.min(75, Math.round(row[1] * cf * 10) / 10);
+  const cb = Math.min(85, Math.round(row[2] * cf * 10) / 10);
+  return { category: c, fatLevel, cookMethod, cf, protein: p, fat: f, carbs: cb, kcal: kcalOf(p, f, cb) };
+}
+
+/** 容器比 → 克数；算不出就退回 0 让调用方用锚点 */
+function containerGrams(container, ratio) {
+  const base = CONTAINER[String(container || '').toLowerCase()] || 0;
+  const r = Number(ratio);
+  if (!(base > 0) || !(r > 0)) return 0;
+  return Math.max(5, Math.min(2000, Math.round(base * Math.min(1.2, r))));
+}
+
 module.exports = {
-  DB, ALIAS, CAT, ANCHOR, ANCHOR_CN, COUNT,
-  byName, kcalOf, gramsOfPortion, macroOf, searchNames, portionGrams
+  DB, ALIAS, CAT, ANCHOR, ANCHOR_CN, COUNT, PARAM, COOK, CONTAINER, COOK_CN, CONTAINER_CN,
+  byName, kcalOf, gramsOfPortion, macroOf, searchNames, portionGrams,
+  classify, paramOf, containerGrams, cookOfName, fatOfName
 };

@@ -182,6 +182,8 @@ Page({
 
   renderFromRouter(list, meta) {
     const items = (list || []).map((x, i) => decorate(x, i));
+    // 预测快照：保存时拿来和用户最后用的克数对比（只用于统计错配，不自动改数）
+    this._predicted = { items: (list || []).map(x => ({ name: x.name, grams: Number(x.grams) || 0, kcal: Number(x.kcal) || 0 })) };
     this.render(items, { meal: this.data.meal }, !!(meta && meta.cached), false);
   },
 
@@ -255,6 +257,7 @@ Page({
       return;
     }
     this._modelOut = j;
+    this._predicted = null;  // 老路径直接给营养，没有「预测克数」可对比
     // 三道校验没过 → 让模型自我修正一次，仍不过就留「待确认」
     if (raw.some(x => x.needFix)) {
       this.setData({ busy: true, hint: '数值对不上，让 AI 复核…' });
@@ -570,7 +573,7 @@ Page({
     // 校准闭环（阶段一只落库）：模型输出 + 用户最终确认（含手动改过的克数/份量）
     food.recordCalibration({
       photoHash: this._hash || '',
-      model: this._modelOut || null,
+      model: this._predicted || this._modelOut || null,
       final: { meal: this.data.meal, items: items.map(x => ({ name: x.name, grams: x.grams, portion: x.portion, kcal: x.kcal })) },
       totalKcal: m.kcal,
       totalP: m.protein, totalF: m.fat, totalC: m.carbs

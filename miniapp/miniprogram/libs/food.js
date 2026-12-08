@@ -490,15 +490,17 @@ function estimateMessages(list) {
     return i + ') ' + (x.name || '') + (g ? (' ' + g + ' g') : (' ' + (x.portion || '')));
   }).join('\n');
   const prompt = [
-    '你在给饮食记录补营养。按中国常见食物成分表估算，只输出 JSON 数组，不要解释、不要代码块：',
-    '[{"i":0,"name":"金针菇","grams":80,"kcal":26,"protein":2.2,"fat":0.3,"carbs":5,"portion":"80 g","confidence":0.85}]',
+    '你在给饮食记录补营养。只输出 JSON 数组，不要解释、不要代码块：',
+    '[{"i":0,"name":"牛腩","grams":180,"portion":"约半盘","per100":{"protein":17,"fat":20,"carbs":2,"kcal":250},"range":{"low":220,"high":290},"basis":"牛腩偏肥、红烧做法","confidence":0.75}]',
     '规则：',
-    '1. 有克重就按克重算；没克重按常见一份估，grams 给估出来的克数，portion 写清份量（如"1 份(约150g)"）。',
-    '2. kcal 是这一份的总热量，protein/fat/carbs 是这一份的克数（不是每100g）。',
-    '3. 必须自洽：4×蛋白 + 9×脂肪 + 4×碳水 ≈ kcal，偏差不超过 15%；蛋白+脂肪+碳水 不能超过 grams；每100g 热量 0-900 kcal。',
-    '4. 品种不明的菜按普通做法算，油多的菜算上烹调用油。',
-    '5. confidence 0-1：确定给 0.85 以上，拿不准给 0.5-0.7。',
-    '6. 条数必须与输入一致，i 就是下面的序号。',
+    '1. grams 是这一份可食部分的克数；有克重就按克重，没克重按常见一份估（如"1 份(约150g)"）。',
+    '2. per100 是每 100g 的蛋白/脂肪/碳水克数（不是这一份总量）与每 100g 热量 kcal。',
+    '3. 必须自洽：4×蛋白 + 9×脂肪 + 4×碳水 与 per100.kcal 偏差 ≤10%；每 100g 宏量合计 ≤100；per100.kcal 在 0-900。',
+    '4. range 是这一份总热量的低值/高值（±15% 左右），别和 per100 混着写。',
+    '5. basis 一句话说明依据，12 字内，不要写数字。',
+    '6. 品种不明的菜按普通做法算，油多的菜算上烹调用油。',
+    '7. confidence 0-1：确定给 0.85 以上，拿不准给 0.5-0.7。',
+    '8. 条数必须与输入一致，i 就是下面的序号。',
     '待估的食物：',
     lines
   ].join('\n');
@@ -516,16 +518,34 @@ function applyEstimate(items, list, rows) {
     if (!src || at[src.k] == null) return;
     const idx = at[src.k];
     const old = next[idx];
-    const row = {
-      name: r.name || old.name,
-      portion: r.portion || old.basePortion || old.portion,
-      grams: Number(r.grams) || Number(old.grams) || 0,
-      kcal: r.kcal,
-      protein: r.protein,
-      fat: r.fat,
-      carbs: r.carbs,
-      confidence: Math.max(0.5, Number(r.confidence) || 0.7)
-    };
+    const grams = Number(r.grams) || Number(old.grams) || 0;
+    let row;
+    if (r.per100) {
+      // 新格式：每 100g 值 × 克数，热量由宏量现算保证自洽
+      const kk = grams > 0 ? grams / 100 : 0;
+      const q = r.per100 || {};
+      row = {
+        name: r.name || old.name,
+        portion: r.portion || old.basePortion || old.portion,
+        grams,
+        kcal: Math.round((Number(q.kcal) || 0) * kk),
+        protein: r1((Number(q.protein) || 0) * kk),
+        fat: r1((Number(q.fat) || 0) * kk),
+        carbs: r1((Number(q.carbs) || 0) * kk),
+        confidence: Math.max(0.5, Number(r.confidence) || 0.7)
+      };
+    } else {
+      row = {
+        name: r.name || old.name,
+        portion: r.portion || old.basePortion || old.portion,
+        grams,
+        kcal: r.kcal,
+        protein: r.protein,
+        fat: r.fat,
+        carbs: r.carbs,
+        confidence: Math.max(0.5, Number(r.confidence) || 0.7)
+      };
+    }
     const got = resolveItem(row, 0);
     if (!got) return;
     got.k = old.k;
@@ -685,6 +705,44 @@ function recordCalibration(sample) {
   } catch (e) {}
 }
 
+// 校准统计（阶段一：只看不改）。按月汇总「预测克数 vs 用户最终克数」的偏差，
+// 高频偏大/偏小才值得动 COUNT/ANCHOR，不自动改任何东西。
+function calibStats(month) {
+  let all = [];
+  try { all = wx.getStorageSync(CALIB_KEY) || []; } catch (e) { all = []; }
+  const want = String(month || '');
+  const per = {};
+  let samples = 0;
+  all.forEach(s => {
+    const d = new Date(Number(s && s.at) || 0);
+    const ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    if (want && ym !== want) return;
+    samples++;
+    const fin = (s.final && s.final.items) || [];
+    const model = (s.model && s.model.items) || [];
+    fin.forEach(f => {
+      const mm = model.filter(x => x && x.name === f.name)[0];
+      const key = normName(f.name);
+      if (!per[key]) per[key] = { name: f.name, n: 0, up: 0, down: 0, sum: 0, cnt: 0 };
+      const p = per[key];
+      p.n++;
+      const from = Number(mm && mm.grams) || 0;
+      const to = Number(f.grams) || 0;
+      if (from > 0 && to > 0) {
+        const pct = (to - from) / from;
+        p.sum += pct; p.cnt++;
+        if (pct > 0.15) p.up++;
+        else if (pct < -0.15) p.down++;
+      }
+    });
+  });
+  const rows = Object.keys(per).map(k => {
+    const p = per[k];
+    return { name: p.name, n: p.n, up: p.up, down: p.down, errPct: p.cnt ? Math.round(p.sum / p.cnt * 100) : 0 };
+  }).sort((a, b) => Math.abs(b.errPct) - Math.abs(a.errPct));
+  return { month: want, samples, rows };
+}
+
 /* ---------------- 汇总 / 趋势 ---------------- */
 function mealLogs(logs, date) {
   return (logs || []).filter(l => l && l.kind === 'meal' && (!date || l.date === date));
@@ -728,5 +786,5 @@ module.exports = {
   LIB, byName, parseText, rescale, totalOf, visionMessages, visionItems, enrichItems, macroTotal,
   estimateMessages, applyEstimate, per100Of, gramsOf,
   checkNutrition, refOf, macroAt, cachePut, fixMessages, applyFix,
-  remember, habitHint, recordCalibration, mealLogs, kcalOfDay, trend, round
+  remember, habitHint, recordCalibration, calibStats, mealLogs, kcalOfDay, trend, round
 };

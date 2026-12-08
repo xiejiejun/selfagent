@@ -13,7 +13,7 @@ const flags = require('./flags');
 const food = require('./food');
 const ai = require('./ai');
 
-const LABEL = { brand: '品牌参考', local: '计算值', llm: '估算' };
+const LABEL = { brand: '品牌参考', local: '计算值', param: '参数估算', llm: '估算' };
 
 // 品牌索引：名称 + 别名 + 「品牌+名称」
 const INDEX = [];
@@ -140,14 +140,12 @@ function fromLocal(input) {
   const key = alias.withRuntime(alias.foodKey(raw));
   const ref = food.refOf(key);
   if (!ref) return null;
+  // 名字写明高脂部位（牛腩/五花/肘子），库里却只配到同族瘦肉（脂肪 <12g/100g）→
+  // 不拿瘦的压肥的，交给第 2.5 层按脂肪等级算
+  if (ref.from !== 'cache' && nutrition.fatOfName(raw) === 'high' && Number(ref.f) < 12) return null;
   // 带做法的菜（「红烧牛肉」）不拿主料基准压——refOf 已经排除了这种情况
-  let grams = Math.round(Number(input && input.grams) || 0);
-  if (!(grams > 0)) {
-    const entry = nutrition.byName(ref.name);
-    const pt = inferPortion(input && input.portion, input && input.portionType);
-    // 「14 个锅贴」这类带件数的份量按单件克重 × 件数，不再一律按一个锚点算
-    grams = entry ? nutrition.portionGrams(entry, input && input.portion, pt) : Math.round(Number(ref.grams) || 100);
-  }
+  const entry = nutrition.byName(ref.name);
+  let grams = gramsFor(input, entry, ref);
   grams = Math.min(2000, Math.max(1, grams));
   const k = grams / 100;
   const item = baseItem(ref.name, input);
@@ -195,6 +193,59 @@ function baseItem(name, input) {
     note: '',
     candidates: null
   };
+  return item;
+}
+
+/**
+ * 一份到底多少克：显式克数 > 容器比（占盘面积 × 盘型）> 件数（14 个）> 锚点
+ * 容器比来自 VLM 的 container + containerRatio，比 6 档锚点细一档。
+ */
+function gramsFor(input, entry, ref) {
+  const g0 = Math.round(Number(input && input.grams) || 0);
+  if (g0 > 0) return Math.min(2000, Math.max(1, g0));
+  const cg = nutrition.containerGrams(input && input.container, input && input.containerRatio);
+  if (cg > 0) return cg;
+  if (!entry) return Math.round(Number(ref && ref.grams) || 100);
+  const pt = inferPortion(input && input.portion, input && input.portionType);
+  return nutrition.portionGrams(entry, input && input.portion, pt);
+}
+
+/* ---------------- 第 2.5 层：类别 × 脂肪等级 × 烹饪 参数表 ---------------- */
+
+const FAT_CN = { low: '低脂', mid: '中脂', high: '高脂' };
+
+function fromParam(input) {
+  if (!flags.on('paramLib')) return null;
+  const name = String((input && input.name) || '').trim();
+  if (!name) return null;
+  const klass = nutrition.classify(name, input);
+  // 只有「成品菜」兜底、又没有任何份量线索时，留给第 4 层（模型能给更贴这张图的数）
+  const weak = klass.category === 'dish' && !String((input && input.category) || '');
+  if (weak && !input.grams && !input.containerRatio) return null;
+
+  const p = nutrition.paramOf(klass.category, klass.fatLevel, klass.cookMethod);
+  if (!p || !(p.kcal > 0)) return null;
+  const grams = gramsFor(input, { cat: klass.category, name }, null);
+  if (!(grams > 0)) return null;
+
+  const item = baseItem(name, input);
+  item.grams = grams;
+  item.basePortion = String((input && input.portion) || nutrition.CONTAINER_CN[input.container] || '');
+  item.portion = (item.basePortion ? item.basePortion + ' ≈ ' : '') + grams + 'g';
+  const k = grams / 100;
+  item.kcal = Math.round(p.kcal * k);
+  item.protein = r1(p.protein * k);
+  item.fat = r1(p.fat * k);
+  item.carb = r1(p.carbs * k);
+  item.carbs = item.carb;
+  item.macroOk = true;
+  item.source = 'param';
+  item.label = LABEL.param;
+  item.labelKey = 'param';
+  item.needConfirm = true;
+  item.klass = { category: p.category, fatLevel: p.fatLevel, cookMethod: p.cookMethod, cookFactor: p.cf };
+  item.note = '按「' + (nutrition.CAT[p.category] || '菜') + ' · ' + (FAT_CN[p.fatLevel] || '') + ' · ' +
+    (nutrition.COOK_CN[p.cookMethod] || '') + '」估算，改克数更准';
   return item;
 }
 
@@ -276,6 +327,40 @@ function reconcileRow(row) {
   return { ok: true, per100: kc * 100 / g, kcal: kc, fixed: true };
 }
 
+// 第 4 层返回两种格式：新格式给 per100（每 100g），旧格式给这份总量。
+// 这里统一折成「这一份的 p/f/c/kcal」，并校验 per100 的自洽性。
+function normalizeRow(r, src) {
+  if (!r) return { row: null, bad: '' };
+  if (!r.per100) return { row: Object.assign({}, r), bad: '' };
+  const g = Number(r.grams) || Number(src && src.grams) || 0;
+  const q = r.per100 || {};
+  const p = Number(q.protein) || 0;
+  const f = Number(q.fat) || 0;
+  const c = Number(q.carbs != null ? q.carbs : q.carb) || 0;
+  const k = Number(q.kcal) || 0;
+  if (!(g > 0)) return { row: null, bad: '没给克数' };
+  if (!(k > 0)) return { row: null, bad: '没给每100g热量' };
+  if (k > 900) return { row: null, bad: '每100g 热量超 900' };
+  if (p + f + c > 100.5) return { row: null, bad: '每100g 宏量合计超过 100' };
+  const dev = Math.abs((4 * p + 9 * f + 4 * c) - k) / k;
+  if (dev > 0.15) return { row: null, bad: '每100g 4P+9F+4C 与热量差 ' + Math.round(dev * 100) + '%' };
+  const kk = g / 100;
+  const row = {
+    name: r.name || '',
+    grams: Math.round(g),
+    kcal: Math.round(k * kk),
+    protein: p * kk,
+    fat: f * kk,
+    carbs: c * kk,
+    portion: r.portion || '',
+    confidence: r.confidence,
+    per100: { protein: p, fat: f, carbs: c, kcal: k },
+    range: r.range || null,
+    basis: String(r.basis || '').slice(0, 20)
+  };
+  return { row, bad: '' };
+}
+
 function extractArr(text) {
   const s = String(text || '');
   const a = s.indexOf('[');
@@ -348,7 +433,14 @@ async function resolveItems(items, opts) {
               name: String(x.name).slice(0, 20),
               confidence: x.confidence == null ? 0.7 : Number(x.confidence),
               portionType: x.portionType || '',
-              portion: x.portionHint || ''
+              portion: x.portionHint || '',
+              // 结构化描述：归类和克数都靠它，缺了就由本地词表补
+              alternatives: (x.alternatives || []).filter(a => a && String(a) !== String(x.name)).slice(0, 3),
+              category: String(x.category || ''),
+              fatLevel: String(x.fatLevel || ''),
+              cookMethod: String(x.cookMethod || ''),
+              container: String(x.container || ''),
+              containerRatio: Number(x.containerRatio) || 0
             }))
             .filter(x => !(x.confidence < 0.6)); // 低置信直接丢弃
           list = rows;
@@ -365,12 +457,25 @@ async function resolveItems(items, opts) {
   const out = [];
   const pending = [];   // 前三层没解决的，进第 4 层
 
+  // 名字 + 模型给的备选名（牛腩 / 炖牛肉 / 牛肉块）：查库依次试，命中就停
+  const nameList = (src) => uniq(
+    [String((src && src.name) || '').trim()]
+      .concat(((src && src.alternatives) || []).map(x => String(x || '').trim()))
+      .filter(Boolean)
+  ).slice(0, 4);
+
   list.forEach(src => {
-    // 第 1 层
-    const b = matchBrand(src.name);
+    const names = nameList(src);
+    // 第 1 层：品牌
+    let b = null;
+    let brandHit = '';
+    for (let i = 0; i < names.length; i++) {
+      const r = matchBrand(names[i]);
+      if (r) { b = r; brandHit = names[i]; break; }
+    }
     if (b && b.dish) {
-      const it = fromBrand(b.dish, src);
-      if (it.macroOk) { out.push(it); return; }
+      const it = fromBrand(b.dish, Object.assign({}, src, { name: brandHit || src.name }));
+      if (it.macroOk) { it.matchedAs = brandHit; out.push(it); return; }
       // 品牌命中但缺宏量 → 记下仅热量，继续降级
       pending.push({ src, partial: it });
       return;
@@ -379,9 +484,14 @@ async function resolveItems(items, opts) {
       out.push(pushCandidateItem(src, b.candidates));
       return;
     }
-    // 第 2 层
-    const l = fromLocal(src);
-    if (l) { out.push(l); return; }
+    // 第 2 层：本地食材库
+    for (let i = 0; i < names.length; i++) {
+      const l = fromLocal(Object.assign({}, src, { name: names[i] }));
+      if (l) { l.matchedAs = names[i]; out.push(l); return; }
+    }
+    // 第 2.5 层：参数表（类别 × 脂肪 × 烹饪），覆盖「库里没有但能归类」的主力长尾
+    const p = fromParam(src);
+    if (p) { out.push(p); return; }
     pending.push({ src, partial: null });
   });
 
@@ -398,14 +508,19 @@ async function resolveItems(items, opts) {
 
   pending.forEach((p, i) => {
     const src = p.src;
-    const row = rows ? rows.filter(r => Number(r && r.i) === i)[0] : null;
+    // 模型只回 per100 时必须先有克数：显式克数 > 容器比 > 100g 默认
+    const sg = Object.assign({}, src);
+    if (!(Number(sg.grams) > 0)) sg.grams = gramsFor(src, null, null);
+    const rawRow = rows ? rows.filter(r => Number(r && r.i) === i)[0] : null;
+    const norm = normalizeRow(rawRow, sg);
+    const row = norm.row;
     const item = baseItem(src.name, src);
-    item.grams = Math.round(Number(src.grams) || 0);
+    item.grams = Math.round(Number(sg.grams) || 0);
     item.basePortion = String(src.portion || '');
 
     // 品牌项已经有官方热量，就不许用模型估的热量盖掉它（只可能缺宏量）
     const brandOnly = !!(p.partial && p.partial.partialBrand);
-    const check = (row && !brandOnly) ? reconcileRow(row) : { ok: false, why: '品牌热量优先' };
+    const check = (row && !brandOnly) ? reconcileRow(row) : { ok: false, why: (norm.bad || (rawRow ? '品牌热量优先' : 'AI 没返回这一项')) };
     if (row && check.ok) {
       const g = Math.round(Number(row.grams) || 0);
       item.grams = g;
@@ -421,7 +536,13 @@ async function resolveItems(items, opts) {
       item.needConfirm = true;
       item.portion = (String(row.portion || src.portion || '1 份')) + (g ? ' ≈ ' + g + 'g' : '');
       item.confidence = Math.max(0.4, Math.min(0.85, Number(row.confidence) || 0.6));
+      item.range = row.range || null;
+      item.basis = row.basis || '';
       item.note = check.fixed ? '热量按宏量折算（模型给的数对不上），份量可自己改' : 'AI 估算，仅供参考';
+      // 估算通过就沉淀进缓存：下次同名直接出数，不用再问模型
+      if (row.per100 && row.per100.kcal > 0) {
+        food.cachePut(src.name, { protein: row.per100.protein, fat: row.per100.fat, carbs: row.per100.carbs, kcal: row.per100.kcal });
+      }
 
       // 与本地库同名值偏差 >40% → 以库为准并明确标注
       const ref = food.refOf(item.name);
@@ -447,7 +568,8 @@ async function resolveItems(items, opts) {
       item.portion = String(src.portion || '');
       item.note = row
         ? ('数值不可用（' + check.why + '），填个克数就出来了')
-        : ('AI 没给出可用估算' + (llmErr ? '（' + llmErr + '）' : '') + '，填克数就行');
+        : (norm.bad ? ('这一项没算出来（' + norm.bad + '），填克数就行')
+          : ('AI 没给出可用估算' + (llmErr ? '（' + llmErr + '）' : '') + '，填克数就行'));
     }
 
     // 品牌「仅热量」兜底：LLM 也没成，但有品牌 kcal，就用品牌热量，缺的宏量留空
