@@ -170,14 +170,9 @@ Page({
           if (/次数用完/.test(err)) { this.fail(err); return; }
           // 直连/云端都明确说「画面里没食物」：别再用整图做整体估算瞎猜
           if (/没认出食物/.test(err)) { this.fail('没认出食物，试试对准整盘菜拍'); return; }
-          // 视觉超时说明模型这一次慢：直连走的是同一家模型，再等一轮只会更久，
-          // 直接让用户重试（或换文字记），不再静默兜底
-          if (/超时|timeout/i.test(err)) { this.fail('视觉识别超时：' + err); return; }
-          // 视觉不可用（没配模型/超时/格式异常）→ 退回 1.1.2 的整体估算，别让拍照变成死路
-          this._visionDown = err || '视觉识别不可用';
-          this.setData({ hint: '视觉识别不可用，改用整体估算…' });
-          this.toBase64(path);
-          return;
+          // 到这里说明「直连 + 云函数」都没拿到结果。整体估算走的是同一个不可达的端点，
+          // 再等 45 秒只会把 25 秒的失败拖成 45 秒，所以直接给可操作的提示。
+          this.fail(err);
         }
         if (hash && flags.on('visionCache')) {
           const c = readCache();
@@ -326,7 +321,11 @@ Page({
   fail(msg) {
     let err = String(msg || '');
     let tip = '';
-    if (/domain list|合法域名|url not in/i.test(err)) {
+    if (/-118|ERR_CONNECTION_TIMED_OUT|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_REFUSED/i.test(err)) {
+      // 连接层就不通：跟「模型慢」是两种病，别给「再试一次」这种没用的建议
+      err = '连不上 AI 服务器（手机到该域名连接超时）';
+      tip = '换 Wi-Fi / 5G 再试；设置里的 API 地址要国内手机能直连的域名；也可以先打字记';
+    } else if (/domain list|合法域名|url not in/i.test(err)) {
       err = '自定义 API 域名没加白名单，请求被拦截';
       tip = '把域名加进后台 request 合法域名；开发阶段可勾选「不校验合法域名」';
     } else if (/request:fail timeout|errMsg.*timeout|timed out|超时/i.test(err) && !/-504003|timed out after 3 seconds/i.test(err)) {

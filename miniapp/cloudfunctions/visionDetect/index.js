@@ -231,7 +231,11 @@ exports.main = async (event) => {
   } catch (e) {
     const msg = String((e && e.message) || e);
     // 超时/网络失败：不计次，让用户重试
-    if (/timeout/i.test(msg)) return { ok: false, code: 'timeout', error: '识别超时，重试或手动输入' };
+    if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|GETADDRINFO/i.test(msg)) {
+      // 云端机房也解析不到 / 连不上这个域名 → 不是慢，是端点本身不可达，必须换地址
+      return { ok: false, code: 'dns', error: '云端连不上模型域名（AI_BASE_URL 不可达）' };
+    }
+    if (/timeout|ETIMEDOUT|ERR_CONNECTION_TIMED_OUT/i.test(msg)) return { ok: false, code: 'timeout', error: '识别超时，重试或手动输入' };
     return { ok: false, code: 'fail', error: '识别服务暂时不可用' };
   }
 

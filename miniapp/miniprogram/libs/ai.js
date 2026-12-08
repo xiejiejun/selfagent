@@ -75,6 +75,29 @@ function lastRequest() {
   return (s.ai && s.ai.preview) || '';
 }
 
+// 端点连通性预检：3 秒内拿到任意 HTTP 状态码就算「网络可达」（401/404 也算，
+// 只证明 TCP+TLS 通）。移动网络下境外域名常见 ERR_CONNECTION_TIMED_OUT(-118)，
+// 那是连接层就断了，压图、加超时全都没用，必须提前识别出来别再等。
+function probe(timeout) {
+  const c = cfg();
+  if (!c.apiKey || !c.baseUrl) return Promise.resolve({ ok: false, why: 'nocfg' });
+  const ms = Number(timeout) > 0 ? Number(timeout) : 3000;
+  const url = String(c.baseUrl).replace(/\/$/, '') + '/models';
+  return new Promise(resolve => {
+    let done = false;
+    const fin = v => { if (!done) { done = true; resolve(v); } };
+    const timer = setTimeout(() => fin({ ok: false, why: 'timeout' }), ms + 200);
+    wx.request({
+      url,
+      method: 'GET',
+      timeout: ms,
+      header: { Authorization: 'Bearer ' + c.apiKey },
+      success(res) { clearTimeout(timer); fin({ ok: true, status: res && res.statusCode }); },
+      fail(err) { clearTimeout(timer); fin({ ok: false, why: (err && err.errMsg) || '连接失败' }); }
+    });
+  });
+}
+
 // 是否已配自定义 Agent（配了就直连，不再走云函数）
 function usingCustom() {
   const c = cfg();
@@ -151,4 +174,4 @@ function ask(opts) {
   }).catch(err => ({ ok: false, error: (err && err.errMsg) || String(err) }));
 }
 
-module.exports = { ask, cfg, saveCfg, maskText, maskMessages, usageText, lastRequest, usingCustom };
+module.exports = { ask, probe, cfg, saveCfg, maskText, maskMessages, usageText, lastRequest, usingCustom };

@@ -292,6 +292,26 @@ function callVision(fileID) {
     .catch(e => ({ ok: false, code: 'fail', error: (e && e.errMsg) || '识别失败' }));
 }
 
+// 预检结果缓存：通了记 30 分钟（同一网络没必要每次拍照都测）；
+// 没通只记 45 秒——用户换个 Wi-Fi 或关掉代理后应该很快能自己恢复，不能被旧结论摁住。
+let _probeCache = { at: 0, ok: false, why: '' };
+const PROBE_TTL_OK = 30 * 60 * 1000;
+const PROBE_TTL_BAD = 45 * 1000;
+
+async function probeClient() {
+  const now = Date.now();
+  if (_probeCache.at) {
+    const ttl = _probeCache.ok ? PROBE_TTL_OK : PROBE_TTL_BAD;
+    if (now - _probeCache.at < ttl) return _probeCache;
+  }
+  const p = await ai.probe(3000);
+  _probeCache = { at: now, ok: !!p.ok, why: p.why || '' };
+  return _probeCache;
+}
+
+// 测试用：清掉预检缓存
+function resetProbe() { _probeCache = { at: 0, ok: false, why: '' }; }
+
 // 直连返回的文本可能带 ```json 包裹或前后废话，按「第一个 { 到最后一个 }」硬切
 function extractJson(text) {
   let t = String(text || '').trim();
@@ -517,9 +537,16 @@ async function resolveItems(items, opts) {
       let r = null;
       // 配了自定义 API 就走客户端直连：少两跳（上传云存储、云函数下载），超时可给到 45 秒。
       // 没配、模型不支持图片、返回格式异常，再退回云函数（云端 key + 云端缓存）。
+      // 先花 3 秒确认「手机能不能连上这个域名」：连不上就别再拿 12 秒去试，
+      // 直接让云函数（云端出口、免域名白名单）接活。
       if (ai.usingCustom()) {
-        r = await callVisionLocal(opts.image);
-        if (r.via === 'client') visionNote = '客户端直连识别';
+        const p = await probeClient();
+        if (p.ok) {
+          r = await callVisionLocal(opts.image);
+          if (r.via === 'client') visionNote = '客户端直连识别';
+        } else {
+          visionFailed = '你的 AI 域名连不上（手机网络到它连接超时）';
+        }
       }
       if (!r || !r.ok) {
         let fileID = '';
@@ -751,5 +778,5 @@ function pickCandidate(item, idx) {
 
 module.exports = {
   resolveItems, recalc, pickCandidate,
-  validateRow, matchBrand, LABEL
+  validateRow, matchBrand, LABEL, __resetProbe: resetProbe
 };
