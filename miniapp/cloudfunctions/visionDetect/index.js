@@ -200,12 +200,21 @@ exports.main = async (event) => {
   // 本函数没配环境变量时，借 aiProxy（它已有 AI_BASE_URL/AI_API_KEY），零额外配置
   if (!base || !key) {
     try {
-      const r = await cloud.callFunction({
+      // aiProxy 内部没有超时参数（Node 默认无限等），这一跳必须自己兜住：
+      // 否则「云函数调云函数」double hop 会一路顶到平台 20 秒上限，客户端只看到 timeout。
+      const call = cloud.callFunction({
         name: 'aiProxy',
         data: { messages: visionMessages, model: model || '', max_tokens: 420, temperature: 0.1 }
-      });
+      }).catch(e => ({ result: { ok: false, error: (e && e.errMsg) || 'aiProxy 调用失败' } }));
+      const guard = new Promise(resolve => setTimeout(
+        () => resolve({ result: { ok: false, code: 'timeout', error: '识别超时' } }),
+        AI_TIMEOUT));
+      const r = await Promise.race([call, guard]);
       const out = (r && r.result) || {};
-      if (!out.ok) return { ok: false, code: 'nocfg', error: '视觉模型未配置：' + (out.error || '') };
+      if (!out.ok) {
+        if (out.code === 'timeout') return { ok: false, code: 'timeout', error: '识别超时，重试或手动输入' };
+        return { ok: false, code: 'nocfg', error: '视觉模型未配置：' + (out.error || '') };
+      }
       return finish(out.text, hash, q);
     } catch (e) {
       return { ok: false, code: 'nocfg', error: '视觉模型未配置' };

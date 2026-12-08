@@ -10,19 +10,20 @@
 const MAX_SIDE = 1024;
 const QUALITY = 50;
 
-function targetSize(w, h) {
+function targetSize(w, h, maxSide) {
   w = Number(w) || 0;
   h = Number(h) || 0;
   if (!(w > 0) || !(h > 0)) return null;
+  const cap = Number(maxSide) > 0 ? Number(maxSide) : MAX_SIDE;
   const long = Math.max(w, h);
-  if (long <= MAX_SIDE) return null;          // 已经够小，只做质量压缩
-  const r = MAX_SIDE / long;
+  if (long <= cap) return null;               // 已经够小，只做质量压缩
+  const r = cap / long;
   return { w: Math.round(w * r), h: Math.round(h * r) };
 }
 
-function compressOnce(path, size) {
+function compressOnce(path, size, quality) {
   return new Promise((resolve, reject) => {
-    const opts = { src: path, quality: QUALITY };
+    const opts = { src: path, quality: Number(quality) > 0 ? Number(quality) : QUALITY };
     if (size && size.w && size.h) {
       opts.compressedWidth = size.w;
       opts.compressedHeight = size.h;
@@ -38,23 +39,26 @@ function compressOnce(path, size) {
  * @param {string} path 本地临时路径
  * @returns {Promise<string>} 可送识别的路径（失败时返回原路径，永不 reject）
  */
-function shrink(path) {
+function shrink(path, opt) {
+  const o = opt || {};
+  const cap = Number(o.maxSide) > 0 ? Number(o.maxSide) : MAX_SIDE;
+  const q = Number(o.quality) > 0 ? Number(o.quality) : QUALITY;
   return new Promise(resolve => {
     if (!path) { resolve(''); return; }
     const fallback = () => {
-      compressOnce(path, null).then(p => resolve(p)).catch(() => resolve(path));
+      compressOnce(path, null, q).then(p => resolve(p)).catch(() => resolve(path));
     };
     wx.getImageInfo({
       src: path,
       success: info => {
         const w = Number(info && info.width) || 0;
         const h = Number(info && info.height) || 0;
-        const size = targetSize(w, h);
-        compressOnce(path, size)
+        const size = targetSize(w, h, cap);
+        compressOnce(path, size, q)
           .then(p => {
             try {
               console.log('[vision] 预处理 ' + w + '×' + h + ' → ' +
-                (size ? size.w + '×' + size.h : '原尺寸') + ' q' + QUALITY);
+                (size ? size.w + '×' + size.h : '原尺寸') + ' q' + q);
             } catch (e) {}
             resolve(p);
           })

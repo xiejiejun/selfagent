@@ -12,6 +12,7 @@ const brandData = require('./data/brand-dishes');
 const flags = require('./flags');
 const food = require('./food');
 const ai = require('./ai');
+const imgprep = require('./imgprep');
 
 const LABEL = { brand: '品牌参考', local: '计算值', param: '参数估算', llm: '估算' };
 
@@ -291,6 +292,98 @@ function callVision(fileID) {
     .catch(e => ({ ok: false, code: 'fail', error: (e && e.errMsg) || '识别失败' }));
 }
 
+// 直连返回的文本可能带 ```json 包裹或前后废话，按「第一个 { 到最后一个 }」硬切
+function extractJson(text) {
+  let t = String(text || '').trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  const a = t.indexOf('{');
+  const b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+}
+
+// 客户端直连视觉：省掉「上传云存储 → 云函数下载」两跳，超时 12 秒。
+// 只在用户配了自定义 API 时启用；失败（模型不支持图/格式异常）再退回云函数。
+const LOCAL_VISION_PROMPT = [
+  '你在看一张饮食照片。只做一件事：把画面里看得见的每一样食物描述成可查营养表的结构化字段。',
+  '只输出 JSON，不要解释、不要代码块：',
+  '{"isFood":true,"items":[{"name":"牛腩","alternatives":["炖牛肉"],"category":"protein","fatLevel":"high","cookMethod":"braise","container":"plate","containerRatio":0.5,"portionHint":"约半盘","confidence":0.85}],"note":""}',
+  '规则：',
+  '1. 主料、配菜、肉、调味料各算一项，最多 6 样；不要写复合名（别写「牛肉面」，拆成「面条」「牛肉」「红油辣子」）。',
+  '2. name 用通用名，不超过 10 个字，不带括号备注；alternatives 给 0-3 个同义叫法，每个不超过 8 个字。',
+  '3. category 取 protein/staple/veg/fruit/dairy/fat/snack/dish/drink 之一。',
+  '4. fatLevel 取 low/mid/high：五花牛腩培根炸物 high，鸡胸鱼肉豆腐 low。',
+  '5. cookMethod 取 raw/steam/boil/stirfry/braise/fried/grill/mix。',
+  '6. container 取 plate/bowl/box/cup/hand/spoon；containerRatio 是食物占容器可见面积比，0-1，估不准给 0。',
+  '7. portionHint 只写参照物（一掌心/一拳/一碗/一碟/一个），不知道就留空。',
+  '8. confidence 0-1：看清给 0.85 以上，拿不准 0.5-0.75。',
+  '9. 【绝对禁止】不要输出热量、卡路里、蛋白质、脂肪、碳水、克数，营养由客户端另算。',
+  '10. 画面不是食物 → {"isFood":false,"items":[]}。'
+].join('\n');
+
+function readBase64(path) {
+  return new Promise((resolve, reject) => {
+    try {
+      wx.getFileSystemManager().readFile({
+        filePath: path,
+        encoding: 'base64',
+        success: r => resolve(r && r.data ? r.data : ''),
+        fail: e => reject(new Error((e && e.errMsg) || '读取失败'))
+      });
+    } catch (e) { reject(e); }
+  });
+}
+
+// 直连只用 12 秒：给模型一个够用的窗口，失败就让云函数兜底，两条加起来也不到 30 秒。
+// 图片先缩到 768：base64 体积再减一半，上传/首字节等待都短，识别质量对这种「数菜」够用。
+const LOCAL_VISION_MAX_SIDE = 768;
+const LOCAL_VISION_TIMEOUT = 12000;
+
+function callVisionLocal(path) {
+  if (!ai.usingCustom()) return Promise.resolve({ ok: false, code: 'nocfg', error: '未配置直连' });
+  return imgprep.shrink(path, { maxSide: LOCAL_VISION_MAX_SIDE, quality: 45 })
+    .then(small => readBase64(small || path)).then(b64 => {
+      if (!b64) return { ok: false, code: 'read', error: '图片读取失败' };
+      return ai.ask({
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: LOCAL_VISION_PROMPT },
+            { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64 } }
+          ]
+        }],
+        max_tokens: 420,
+        temperature: 0.1,
+        timeout: LOCAL_VISION_TIMEOUT
+      });
+    }).then(res => {
+    if (!res || !res.ok) return { ok: false, code: 'fail', error: (res && res.error) || '直连识别失败' };
+    const j = extractJson(res.text || '');
+    if (!j) return { ok: false, code: 'format', error: '直连返回格式异常' };
+    if (j.isFood === false) return { ok: false, code: 'notfood', error: '没认出食物' };
+    return { ok: true, items: j.items || [], via: 'client' };
+  }).catch(e => ({ ok: false, code: 'fail', error: (e && e.message) || '直连失败' }));
+}
+
+// 云端/直连返回的行统一裁剪成白名单字段（直连不经过云函数的 sanitizeList）
+function mapVisionRows(arr) {
+  return (arr || []).filter(x => x && x.name).slice(0, 6).map(x => ({
+    name: String(x.name).replace(/\s+/g, '').slice(0, 20),
+    confidence: x.confidence == null ? 0.7 : Number(x.confidence),
+    portionType: String(x.portionType || ''),
+    portion: String(x.portionHint || x.portion || '').slice(0, 12),
+    alternatives: (Array.isArray(x.alternatives) ? x.alternatives : [])
+      .filter(a => a && String(a) !== String(x.name)).slice(0, 3)
+      .map(a => String(a).replace(/\s+/g, '').slice(0, 10)),
+    category: String(x.category || '').toLowerCase(),
+    fatLevel: String(x.fatLevel || '').toLowerCase(),
+    cookMethod: String(x.cookMethod || '').toLowerCase(),
+    container: String(x.container || '').toLowerCase(),
+    containerRatio: Math.max(0, Math.min(1, Number(x.containerRatio) || 0))
+  })).filter(x => !(x.confidence < 0.6));
+}
+
 /* ---------------- 第 4 层：LLM 兜底估算 ---------------- */
 
 // 三道校验：能量守恒 / 物理约束 / 与库值偏差
@@ -421,33 +514,29 @@ async function resolveItems(items, opts) {
   let visionFailed = '';
   if ((!list.length) && opts && opts.image) {
     if (flags.on('visionDetect')) {
-      let fileID = '';
-      try { fileID = await uploadImage(opts.image); } catch (e) { visionFailed = '上传失败'; }
-      if (fileID) {
-        const r = await callVision(fileID);
-        dropFile(fileID);   // 识别完立刻删，别让图片在云存储里越堆越多
-        if (r.ok) {
-          const rows = (r.items || [])
-            .filter(x => x && x.name)
-            .map(x => ({
-              name: String(x.name).slice(0, 20),
-              confidence: x.confidence == null ? 0.7 : Number(x.confidence),
-              portionType: x.portionType || '',
-              portion: x.portionHint || '',
-              // 结构化描述：归类和克数都靠它，缺了就由本地词表补
-              alternatives: (x.alternatives || []).filter(a => a && String(a) !== String(x.name)).slice(0, 3),
-              category: String(x.category || ''),
-              fatLevel: String(x.fatLevel || ''),
-              cookMethod: String(x.cookMethod || ''),
-              container: String(x.container || ''),
-              containerRatio: Number(x.containerRatio) || 0
-            }))
-            .filter(x => !(x.confidence < 0.6)); // 低置信直接丢弃
-          list = rows;
-          if (r.cached) visionNote = '同一张照片用过缓存';
-        } else {
-          visionFailed = r.code === 'quota' ? '今天的识别次数用完了' : (r.error || '识别失败');
+      let r = null;
+      // 配了自定义 API 就走客户端直连：少两跳（上传云存储、云函数下载），超时可给到 45 秒。
+      // 没配、模型不支持图片、返回格式异常，再退回云函数（云端 key + 云端缓存）。
+      if (ai.usingCustom()) {
+        r = await callVisionLocal(opts.image);
+        if (r.via === 'client') visionNote = '客户端直连识别';
+      }
+      if (!r || !r.ok) {
+        let fileID = '';
+        try { fileID = await uploadImage(opts.image); } catch (e) { visionFailed = '上传失败'; }
+        if (fileID) {
+          const c = await callVision(fileID);
+          dropFile(fileID);   // 识别完立刻删，别让图片在云存储里越堆越多
+          if (c && (c.ok || !r || r.via !== 'client')) r = c;
         }
+      }
+      if (r && r.ok) {
+        list = mapVisionRows(r.items);
+        if (r.cached) visionNote = '同一张照片用过缓存';
+      } else if (r) {
+        visionFailed = r.code === 'quota' ? '今天的识别次数用完了'
+          : r.code === 'notfood' ? '没认出食物'
+          : (r.error || '识别失败');
       }
     } else {
       visionFailed = '视觉识别已关闭';

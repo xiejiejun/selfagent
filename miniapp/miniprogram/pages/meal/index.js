@@ -168,6 +168,8 @@ Page({
           const err = String(list.error || '');
           // 次数用完是用户侧的硬限制，不再偷偷换通道
           if (/次数用完/.test(err)) { this.fail(err); return; }
+          // 直连/云端都明确说「画面里没食物」：别再用整图做整体估算瞎猜
+          if (/没认出食物/.test(err)) { this.fail('没认出食物，试试对准整盘菜拍'); return; }
           // 视觉超时说明模型这一次慢：直连走的是同一家模型，再等一轮只会更久，
           // 直接让用户重试（或换文字记），不再静默兜底
           if (/超时|timeout/i.test(err)) { this.fail('视觉识别超时：' + err); return; }
