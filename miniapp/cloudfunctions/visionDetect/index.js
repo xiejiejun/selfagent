@@ -13,7 +13,7 @@ const db = cloud.database();
 
 const DAILY_LIMIT = 30;
 const CACHE_DAYS = 30;
-const AI_TIMEOUT = 18000;
+const AI_TIMEOUT = 13000;
 
 function post(url, headers, body, timeout) {
   return new Promise((resolve, reject) => {
@@ -68,7 +68,7 @@ function pick(v, ok, def) {
 function sanitizeList(j) {
   const rows = (j && j.items) || [];
   const out = [];
-  rows.slice(0, 8).forEach(it => {
+  rows.slice(0, 6).forEach(it => {
     if (!it) return;
     const name = String(it.name || '').replace(/\s+/g, '').slice(0, 20);
     if (!name) return;
@@ -103,7 +103,7 @@ function visionPrompt() {
     '只输出 JSON，不要解释、不要代码块：',
     '{"isFood":true,"items":[{"name":"牛腩","alternatives":["炖牛肉","牛肉块"],"category":"protein","fatLevel":"high","cookMethod":"braise","container":"plate","containerRatio":0.5,"portionHint":"约半盘","confidence":0.85}],"note":""}',
     '规则：',
-    '1. 逐个列出：主料、配菜、肉、调味料都算独立一项，最多 8 样；不要写复合名（别写「牛肉面」，拆成「面条」「牛肉」「红油辣子」）。',
+    '1. 逐个列出：主料、配菜、肉、调味料都算独立一项，最多 6 样；不要写复合名（别写「牛肉面」，拆成「面条」「牛肉」「红油辣子」）。',
     '2. name 用食物通用名，不超过 10 个字，别加括号备注（要写「番茄炒蛋」而不是「番茄炒蛋（少油）」）。',
     '3. alternatives 给 0-3 个你看图时想到的备选叫法（同义、俗称、缩写），不要和 name 重复，每个不超过 8 个字。',
     '4. category 只能取一个：protein(肉蛋鱼豆制品) / staple(米面主食) / veg(蔬菜菌菇) / fruit / dairy(奶制品) / fat(油坚果) / snack(糕点零食) / dish(汤羹混合菜) / drink。',
@@ -202,7 +202,7 @@ exports.main = async (event) => {
     try {
       const r = await cloud.callFunction({
         name: 'aiProxy',
-        data: { messages: visionMessages, model: model || '', max_tokens: 520, temperature: 0.1 }
+        data: { messages: visionMessages, model: model || '', max_tokens: 420, temperature: 0.1 }
       });
       const out = (r && r.result) || {};
       if (!out.ok) return { ok: false, code: 'nocfg', error: '视觉模型未配置：' + (out.error || '') };
@@ -216,7 +216,7 @@ exports.main = async (event) => {
   try {
     const r = await post(base.replace(/\/$/, '') + '/chat/completions',
       { Authorization: 'Bearer ' + key },
-      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 520 },
+      { model, messages: visionMessages, stream: false, temperature: 0.1, max_tokens: 420 },
       AI_TIMEOUT);
     text = (((r.choices || [])[0] || {}).message || {}).content || '';
   } catch (e) {

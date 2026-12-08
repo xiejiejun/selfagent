@@ -141,6 +141,7 @@ Page({
   // 任何来源（相机/相册/重试）都先过长边 1280 的预处理，否则相册原图会让视觉超时。
   // 相册在上游（cam 页）已经压过时带 prepped=1，这里不压第二次，避免画质二次损失。
   recognize(path) {
+    this._t0 = Date.now();
     this.setData({ busy: true, hint: '压缩图片…' });
     const go = (p) => {
       this.shotPath = p || path;
@@ -167,6 +168,9 @@ Page({
           const err = String(list.error || '');
           // 次数用完是用户侧的硬限制，不再偷偷换通道
           if (/次数用完/.test(err)) { this.fail(err); return; }
+          // 视觉超时说明模型这一次慢：直连走的是同一家模型，再等一轮只会更久，
+          // 直接让用户重试（或换文字记），不再静默兜底
+          if (/超时|timeout/i.test(err)) { this.fail('视觉识别超时：' + err); return; }
           // 视觉不可用（没配模型/超时/格式异常）→ 退回 1.1.2 的整体估算，别让拍照变成死路
           this._visionDown = err || '视觉识别不可用';
           this.setData({ hint: '视觉识别不可用，改用整体估算…' });
@@ -333,6 +337,9 @@ Page({
       err = 'API Key 被拒绝（401/403）';
       tip = '检查 Key 是否过期、模型名是否可用';
     }
+    // 带上这次实际等了多久：一眼能分出「模型慢」还是「图太大」
+    const sec = this._t0 ? ((Date.now() - this._t0) / 1000).toFixed(1) : '';
+    if (sec) tip = (tip ? tip + '；' : '') + '本次耗时 ' + sec + ' 秒';
     this.setData({ busy: false, hint: '', err, tip, items: [], totalKcal: 0, totalP: 0, totalF: 0, totalC: 0, lowConf: false, hasEst: false });
   },
 
