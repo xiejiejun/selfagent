@@ -24,6 +24,22 @@ function decorate(it, i) {
   o.tag = it.label || '';
   o.tagKey = it.labelKey || '';
   o.chips = !!it.chips;
+  // 份量三档：锚点「一份」克数 → ½ / 1× / 1.5×，当前克数落在哪档就亮哪档
+  const a = Math.round(Number(it.anchorG) || 0);
+  o.anchorG = a;
+  o.halfG = a ? Math.max(1, Math.round(a * 0.5)) : 0;
+  o.plusG = a ? Math.round(a * 1.5) : 0;
+  const g0 = Math.round(Number(it.grams) || 0);
+  let f = 1;
+  if (a && g0) {
+    if (Math.abs(g0 - a * 0.5) / a < 0.15) f = 0.5;
+    else if (Math.abs(g0 - a * 1.5) / a < 0.2) f = 1.5;
+  }
+  o.factor = f;
+  o.loading = !!it.loading;
+  o.altNames = (!o.loading && (o.est || o.low)) ? (it.alternatives || []).slice(0, 3) : [];
+  // 下面已有「不是它？」的备选可点，就别再叠一个「待确认」标签占位置
+  o.showWarn = o.low && !o.altNames.length;
   o.portion = it.portion || (it.grams ? it.grams + 'g' : '');
   if (it.needConfirm && it.grams && !o.range) {
     o.range = Math.round(it.grams * 0.8) + '~' + Math.round(it.grams * 1.4) + 'g';
@@ -170,7 +186,10 @@ Page({
         return;
       }
       this.setData({ hint: '识别食物…' });
-      router.resolveItems([], { image: path }).then(list => {
+      const onPartial = (head) => { if (!this._partialDone) this.renderFromRouter(head, { partial: true }); };
+      this._partialDone = false;
+      router.resolveItems([], { image: path, onPartial }).then(list => {
+        this._partialDone = true;
         if (!list.length) {
           const err = String(list.error || '');
           // 次数用完是用户侧的硬限制，不再偷偷换通道
@@ -194,6 +213,8 @@ Page({
 
   renderFromRouter(list, meta) {
     const items = (list || []).map((x, i) => decorate(x, i));
+    // 骨架先行的中间态：本地命中的先出，未命中的行显示「AI 估算中」，不写预测快照
+    if (meta && meta.partial) { this.render(items, { meal: this.data.meal }, false, false); return; }
     // 预测快照：保存时拿来和用户最后用的克数对比（只用于统计错配，不自动改数）
     this._predicted = { items: (list || []).map(x => ({ name: x.name, grams: Number(x.grams) || 0, kcal: Number(x.kcal) || 0 })) };
     this.render(items, { meal: this.data.meal }, !!(meta && meta.cached), false);
@@ -371,6 +392,72 @@ Page({
   hintEdit() {
     if (!this.data.items.length) return;
     this.setData({ editIdx: 0, items: this.data.items.map((x, k) => Object.assign({}, x, { chips: k === 0 })) });
+  },
+
+  // 份量三档（½ / 1× / 1.5×）：点一下即定，不展开输入，不弹键盘
+  pickPortion(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const f = Number(e.currentTarget.dataset.f);
+    const items = this.data.items.slice();
+    const it = items[i];
+    if (!it || !(it.anchorG > 0) || !f) return;
+    const grams = Math.max(1, Math.round(it.anchorG * f));
+    const baseP = String(it.basePortion || '1 份').replace(/\s*≈\s*\d+\s*g.*$/, '');
+    const r = router.recalc(it, grams);
+    const next = decorate(Object.assign({}, it, {
+      grams: r.grams || grams,
+      kcal: r.kcal, protein: r.protein, fat: r.fat,
+      carb: r.carb != null ? r.carb : r.carbs,
+      carbs: r.carb != null ? r.carb : r.carbs,
+      macroOk: true,
+      portion: baseP + ' ≈ ' + grams + 'g',
+      low: false, est: false, needConfirm: false, candidates: null,
+      confidence: 1, habitG: false, note: '', factor: f
+    }), i);
+    next.k = it.k;
+    next.factor = f;
+    next.chips = false;
+    items[i] = next;
+    this.sync(items);
+    if (wx.vibrateShort) { try { wx.vibrateShort({ type: 'light' }); } catch (err) {} }
+  },
+
+  // 低置信一指改：点模型给的备选名，当场换名字重算（下次同名直接命中库）
+  pickAlt(e) {
+    const i = Number(e.currentTarget.dataset.i);
+    const name = String(e.currentTarget.dataset.a || '');
+    const items = this.data.items.slice();
+    const it = items[i];
+    if (!it || !name || it.loading) return;
+    const pending = decorate(Object.assign({}, it, { loading: true, altNames: [] }), i);
+    pending.k = it.k;
+    items[i] = pending;
+    this.sync(items);
+    router.resolveItems([{ name }]).then(list => {
+      const got = (list || [])[0];
+      const cur = this.data.items.slice();
+      if (!got) {
+        const back = decorate(Object.assign({}, it, { loading: false }), i);
+        back.k = it.k;
+        cur[i] = back;
+        this.sync(cur);
+        wx.showToast({ title: '「' + name + '」也没查到', icon: 'none' });
+        return;
+      }
+      const next = decorate(Object.assign({}, got, { loading: false, habitG: false }), i);
+      next.k = it.k;
+      cur[i] = next;
+      this.sync(cur);
+      if (got.matchedAs) {
+        wx.showToast({ title: '改成「' + got.name + '」', icon: 'none' });
+      }
+    }).catch(() => {
+      const cur = this.data.items.slice();
+      const back = decorate(Object.assign({}, it, { loading: false }), i);
+      back.k = it.k;
+      cur[i] = back;
+      this.sync(cur);
+    });
   },
 
   setFactor(e) {
@@ -617,6 +704,8 @@ Page({
       image,
       source: this.data.mode === 'text' ? 'text' : (image ? 'photo' : 'photo_once')
     });
+    // 份量习惯：存这次实际用的克数，攒够 3 次下次直接按这个默认
+    items.forEach(x => { if (Number(x.grams) > 0) food.rememberGrams(x.name, x.grams); });
     // 校准闭环（阶段一只落库）：模型输出 + 用户最终确认（含手动改过的克数/份量）
     food.recordCalibration({
       photoHash: this._hash || '',

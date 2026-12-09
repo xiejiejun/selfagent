@@ -535,10 +535,11 @@ function pushCandidateItem(input, candidates) {
 /**
  * 四层依次命中。
  * @param {Array<{name, grams?, portion?, confidence?, k?}>} items 待解析的食材（可为空）
- * @param {{image?:string, hash?:string}} [opts] 传 image 时先走 VLM 检出
+ * @param {{image?:string, hash?:string, onPartial?:function}} [opts] 传 image 时先走 VLM 检出；
+ *        onPartial(head) 在本地三层跑完后先回调一版（未命中项为 loading 占位）
  * @returns {Promise<Array>} 统一结构
  */
-async function resolveItems(items, opts) {
+async function resolveItems(items, opts = {}) {
   const input = (items || []).filter(x => x && String(x.name || '').trim());
   let list = input.map(x => Object.assign({}, x));
 
@@ -595,6 +596,9 @@ async function resolveItems(items, opts) {
 
   list.forEach(src => {
     const names = nameList(src);
+    // 这一项用户是不是自己说了克数/容器：说了就不拿历史习惯去覆盖他
+    const explicit = Number(src.grams) > 0 || Number(src.containerRatio) > 0;
+    const push = (it) => { if (it) it._explicit = explicit; out.push(it); };
     // 第 1 层：品牌
     let b = null;
     let brandHit = '';
@@ -604,25 +608,44 @@ async function resolveItems(items, opts) {
     }
     if (b && b.dish) {
       const it = fromBrand(b.dish, Object.assign({}, src, { name: brandHit || src.name }));
-      if (it.macroOk) { it.matchedAs = brandHit; out.push(it); return; }
+      if (it.macroOk) { it.matchedAs = brandHit; it._explicit = explicit; out.push(it); return; }
       // 品牌命中但缺宏量 → 记下仅热量，继续降级
       pending.push({ src, partial: it });
       return;
     }
     if (b && b.candidates && b.candidates.length > 1 && flags.on('needConfirm')) {
-      out.push(pushCandidateItem(src, b.candidates));
+      const cand = pushCandidateItem(src, b.candidates); cand._explicit = explicit; out.push(cand);
       return;
     }
     // 第 2 层：本地食材库
     for (let i = 0; i < names.length; i++) {
       const l = fromLocal(Object.assign({}, src, { name: names[i] }));
-      if (l) { l.matchedAs = names[i]; out.push(l); return; }
+      if (l) { l.matchedAs = names[i]; l._explicit = explicit; out.push(l); return; }
     }
     // 第 2.5 层：参数表（类别 × 脂肪 × 烹饪），覆盖「库里没有但能归类」的主力长尾
     const p = fromParam(src);
-    if (p) { out.push(p); return; }
+    if (p) { p._explicit = explicit; out.push(p); return; }
     pending.push({ src, partial: null });
   });
+
+  // 骨架先行：本地三层已定的项先给出去（毫秒级），没定的项给占位行，
+  // 第 4 层回来后再整批替换。页面拿 onPartial 就能先出首屏。
+  if (typeof opts.onPartial === 'function') {
+    try {
+      const head = out.slice();
+      pending.forEach(p => {
+        head.push({
+          name: p.partial && p.partial.name ? p.partial.name : String(p.src.name || ''),
+          kcal: 0, protein: null, fat: null, carb: null, carbs: null, macroOk: false,
+          grams: 0, basePortion: String(p.src.portion || ''),
+          source: 'pending', label: 'AI 估算中', labelKey: 'pending',
+          loading: true, needConfirm: false, confidence: 0,
+          alternatives: (p.src.alternatives || []).slice(0, 3)
+        });
+      });
+      opts.onPartial(head);
+    } catch (e) {}
+  }
 
   // 第 4 层：LLM 兜底（前两层都没命中的）
   let rows = null;
@@ -726,6 +749,27 @@ async function resolveItems(items, opts) {
   });
 
   if (visionNote) out.forEach(it => { if (!it.note) it.note = visionNote; });
+
+  // 出口统一收口：① 记下「一份」的锚点克数（份量选择器按它分三档）
+  //               ② 用户对这项有 ≥3 次历史克数、这次又没给克数/容器线索 → 换成他的习惯值
+  out.forEach(it => {
+    const explicit = !!it._explicit;
+    delete it._explicit;
+    const anchor = Math.round(Number(it.grams) || 0);
+    it.anchorG = anchor;
+    if (!(anchor > 0) || it.loading) return;
+    if (explicit) return;
+    const habit = food.gramHabit(it.name) || food.gramHabit(it.matchedAs || '');
+    if (!(habit > 0) || Math.abs(habit - anchor) < 8) return;
+    const m = food.macroAt(it.name, habit, it);
+    it.grams = habit;
+    it.kcal = m.kcal;
+    it.protein = m.protein; it.fat = m.fat; it.carb = m.carbs; it.carbs = m.carbs;
+    it.macroOk = true;
+    it.portion = (String(it.basePortion || '').replace(/\s*≈.*$/, '') || '1 份') + ' ≈ ' + habit + 'g';
+    it.habitG = true;
+    it.note = '';   // 行内已有「习惯」标 + 三档，别再重复一句话
+  });
 
   // 返回数组本体（按规范），错误信息挂在数组上，页面用 .error / .empty 读
   const res = out;

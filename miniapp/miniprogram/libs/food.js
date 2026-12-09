@@ -266,7 +266,7 @@ function rescale(item, factor) {
   const curFactor = Number(item.factor) || 1;
   const stdGrams = curGrams ? (curGrams / curFactor) : 100;
   const grams = Math.round(stdGrams * factor);
-  const label = factor === 0.5 ? '少半份' : (factor === 2 ? '多一倍' : '标准');
+  const label = factor === 0.5 ? '半份' : (factor === 1.5 ? '加量' : (factor === 2 ? '多一倍' : '标准'));
   const baseP = String(item.basePortion || item.portion || '1 份').replace(/\s*≈\s*\d+\s*g.*$/, '');
   const m = macroAt(item.name, grams, item);
   return {
@@ -686,6 +686,41 @@ function remember(name, portion) {
   } catch (e) {}
 }
 
+// 个性化份量：按「用户-食物」记最近几次的克数，够 3 次就用中位数当默认
+// 只记克数，不记份量文案——文案没法算数
+const GRAM_KEY = 'selfagent_meal_gram_v1';
+function rememberGrams(name, grams) {
+  try {
+    const k = normName(name);
+    const g = Math.round(Number(grams) || 0);
+    if (!k || !(g > 0) || g > 3000) return;
+    const all = wx.getStorageSync(GRAM_KEY) || {};
+    const rec = all[k] || { name: String(name || ''), g: [] };
+    rec.g.push(g);
+    if (rec.g.length > 8) rec.g = rec.g.slice(-8);
+    rec.at = Date.now();
+    all[k] = rec;
+    const keys = Object.keys(all);
+    if (keys.length > 150) {
+      keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0))
+        .slice(0, keys.length - 150).forEach(kk => { delete all[kk]; });
+    }
+    wx.setStorageSync(GRAM_KEY, all);
+  } catch (e) {}
+}
+
+function gramHabit(name) {
+  try {
+    const rec = (wx.getStorageSync(GRAM_KEY) || {})[normName(name)];
+    if (!rec || !rec.g || rec.g.length < 3) return 0;
+    const s = rec.g.slice().sort((a, b) => a - b);
+    const mid = (s.length % 2)
+      ? s[(s.length - 1) / 2]
+      : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);
+    return mid > 0 ? mid : 0;
+  } catch (e) { return 0; }
+}
+
 function habitHint() {
   try {
     const all = wx.getStorageSync(HABIT_KEY) || {};
@@ -785,6 +820,6 @@ function trend(logs, days, train) {
 module.exports = {
   LIB, byName, parseText, rescale, totalOf, visionMessages, visionItems, enrichItems, macroTotal,
   estimateMessages, applyEstimate, per100Of, gramsOf,
-  checkNutrition, refOf, macroAt, cachePut, fixMessages, applyFix,
-  remember, habitHint, recordCalibration, calibStats, mealLogs, kcalOfDay, trend, round
+  checkNutrition, refOf, macroAt, macroFromRef, cachePut, fixMessages, applyFix,
+  remember, habitHint, rememberGrams, gramHabit, recordCalibration, calibStats, mealLogs, kcalOfDay, trend, round
 };

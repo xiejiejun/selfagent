@@ -121,21 +121,35 @@
               <text class="rp" wx:if="{{!it.low}}">{{it.portion}}</text>
               <text class="rp" wx:else>{{it.range || it.portion}}</text>
               <text class="rwarn" wx:if="{{it.needsChoice}}" data-i="{{i}}" catchtap="chooseCandidate">{{it.candHint || '多家候选 · 点选'}}</text>
-              <text class="rwarn" wx:elif="{{it.low}}">待确认</text>
+              <text class="rwarn" wx:elif="{{it.showWarn}}">待确认</text>
               <text class="rok" wx:if="{{it.confText && !it.low}}">{{it.confText}}</text>
+              <text class="pp-tip" wx:if="{{it.habitG}}">习惯</text>
             </view>
             <view class="rr">
-              <text class="rk">{{it.kcal}}</text>
-              <text class="ru">kcal</text>
-              <text class="rpf" wx:if="{{it.macroOk !== false}}">P{{it.protein}}·F{{it.fat}}·C{{it.carbs}}</text>
+              <text class="rk" wx:if="{{!it.loading}}">{{it.kcal}}</text>
+              <text class="ru" wx:if="{{!it.loading}}">kcal</text>
+              <text class="rpf" wx:if="{{!it.loading && it.macroOk !== false}}">P{{it.protein}}·F{{it.fat}}·C{{it.carbs}}</text>
+              <text class="rpend" wx:elif="{{it.loading}}">AI 估算中</text>
             </view>
             <text class="rx" data-i="{{i}}" catchtap="delItem">✕</text>
           </view>
           <text class="rnote" wx:if="{{it.note}}">{{it.note}}</text>
+          <view class="pp" wx:if="{{it.anchorG > 0 && !it.loading}}">
+            <view class="pp-b">
+              <text class="ppc {{it.factor === 0.5 ? 'on' : ''}}" data-i="{{i}}" data-f="0.5" catchtap="pickPortion">半份 {{it.halfG}}g</text>
+              <text class="ppc {{it.factor === 1 ? 'on' : ''}}" data-i="{{i}}" data-f="1" catchtap="pickPortion">一份 {{it.anchorG}}g</text>
+              <text class="ppc {{it.factor === 1.5 ? 'on' : ''}}" data-i="{{i}}" data-f="1.5" catchtap="pickPortion">加量 {{it.plusG}}g</text>
+            </view>
+            <text class="pp-edit" data-i="{{i}}" catchtap="openGram">改克数</text>
+          </view>
+          <view class="alts" wx:if="{{it.altNames.length}}">
+            <text class="alts-l">不是「{{it.name}}」？</text>
+            <text class="altc" wx:for="{{it.altNames}}" wx:for-item="a" wx:key="*this" data-i="{{i}}" data-a="{{a}}" catchtap="pickAlt">{{a}}</text>
+          </view>
           <view class="chips" wx:if="{{it.chips}}">
-            <text class="chip {{it.factor === 0.5 ? 'on' : ''}}" data-i="{{i}}" data-f="0.5" catchtap="setFactor">少半份</text>
+            <text class="chip {{it.factor === 0.5 ? 'on' : ''}}" data-i="{{i}}" data-f="0.5" catchtap="setFactor">半份</text>
             <text class="chip {{it.factor === 1 ? 'on' : ''}}" data-i="{{i}}" data-f="1" catchtap="setFactor">标准</text>
-            <text class="chip {{it.factor === 2 ? 'on' : ''}}" data-i="{{i}}" data-f="2" catchtap="setFactor">多一倍</text>
+            <text class="chip {{it.factor === 1.5 ? 'on' : ''}}" data-i="{{i}}" data-f="1.5" catchtap="setFactor">加量</text>
             <text class="chip" data-i="{{i}}" catchtap="openGram">改克数</text>
             <text class="chip-tip">点一下改份量，或直接改克数，下次按你的习惯估</text>
           </view>
