@@ -20,13 +20,23 @@
       bind:submit="saveQuick"
     />
 
-    <!-- 时间线 -->
+    <!-- 时间线：按日期折叠 -->
+    <view class="tl-bar" wx:if="{{groups.length > 1}}">
+      <text class="tl-count">共 {{groups.length}} 天</text>
+      <text class="tl-all" bindtap="toggleAll">{{allOpen ? '全部折叠' : '全部展开'}}</text>
+    </view>
+
     <view class="tl-grp" wx:for="{{groups}}" wx:key="date" wx:for-item="grp">
-      <view class="dl">
-        <text class="dname">{{grp.label}}</text>
-        <text class="dnum">{{grp.logs.length}} 条</text>
+      <view class="dl {{grp.open ? 'on' : ''}}" id="g-{{grp.date}}" data-date="{{grp.date}}" bindtap="toggleGroup">
+        <view class="dl-l">
+          <text class="dname">{{grp.label}}</text>
+          <text class="dsum" wx:if="{{grp.summary}}">{{grp.summary}}</text>
+        </view>
+        <text class="dnum">{{grp.count}}</text>
+        <text class="darrow {{grp.open ? 'on' : ''}}">›</text>
       </view>
 
+      <view class="tl-body {{grp.open ? 'open' : ''}}">
       <view class="tcard" wx:for="{{grp.logs}}" wx:for-item="lg" wx:key="id">
         <view class="ch">
           <text class="ltype {{lg.isTrain ? 'fit' : ''}}" style="{{lg.isTrain ? '' : 'color:' + lg.typeColor + ';border-color:' + lg.typeColor}}">{{lg.isTrain ? '训练' : (lg.typeLabel || '记录')}}</text>
@@ -89,6 +99,7 @@
           </view>
           <text class="ctag" wx:if="{{lg.tags}}">{{lg.tags}}</text>
         </block>
+      </view>
       </view>
     </view>
 
@@ -165,6 +176,19 @@
     <view class="me-mealrow">
       <text class="me-ml">餐次</text>
       <text class="me-mchip {{mealEdit.meal === item ? 'on' : ''}}" wx:for="{{editMeals}}" wx:key="*this" data-m="{{item}}" bindtap="pickEditMeal">{{item}}</text>
+    </view>
+
+    <view class="me-mealrow">
+      <text class="me-ml">时间</text>
+      <view class="me-timerow">
+        <text class="me-dchip {{mealEdit.date === item.d ? 'on' : ''}}" wx:for="{{editDayChips}}" wx:key="d" data-d="{{item.d}}" bindtap="pickEditDay">{{item.label}}</text>
+        <picker mode="date" value="{{mealEdit.date}}" end="{{todayKey}}" bindchange="pickEditDate">
+          <text class="me-timev">{{mealEdit.dateText}} ›</text>
+        </picker>
+        <picker mode="time" value="{{mealEdit.timeStr}}" bindchange="pickEditTime">
+          <text class="me-timev">{{mealEdit.timeStr}}</text>
+        </picker>
+      </view>
     </view>
 
     <view class="me-rows">

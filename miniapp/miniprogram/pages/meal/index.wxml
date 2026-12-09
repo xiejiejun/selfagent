@@ -168,7 +168,14 @@
 
       <text class="c-corr" bindtap="hintEdit" wx:if="{{editIdx < 0}}">份量或克数不准？点上面任一项改一下</text>
 
-      <text class="save" bindtap="save">保存到今天</text>
+      <view class="when">
+        <text class="when-t">什么时候吃的</text>
+        <text class="when-c {{date === item.d ? 'on' : ''}}" wx:for="{{whenChips}}" wx:key="d" data-d="{{item.d}}" bindtap="pickWhenDay">{{item.label}}</text>
+        <picker mode="time" value="{{whenTime}}" bindchange="pickWhenTime">
+          <text class="when-time">{{whenTime || '现在'}}</text>
+        </picker>
+      </view>
+      <text class="save" bindtap="save">{{date === todayKey ? '保存到今天' : '保存到 ' + whenDateText}}</text>
       <text class="savenote">图片默认用完即弃，可在设置里改成保留</text>
     </view>
 

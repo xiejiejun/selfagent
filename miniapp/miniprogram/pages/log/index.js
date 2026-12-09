@@ -12,6 +12,56 @@ const sanity = require('../../libs/sanity');
 
 let openMap = {};
 
+// 日期组折叠：会话内记忆，默认只展开最近一天
+let openGroups = {};
+let openInited = false;
+const WEEK_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+// 今天/昨天/前天用相对词，更早用 12-07 · 周日
+function groupLabel(dk) {
+  const today = engine.dayKey();
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const p2 = new Date(); p2.setDate(p2.getDate() - 2);
+  if (dk === today) return '今天 · ' + dk.slice(5);
+  if (dk === engine.dayKey(y)) return '昨天 · ' + dk.slice(5);
+  if (dk === engine.dayKey(p2)) return '前天 · ' + dk.slice(5);
+  const d = new Date(dk + 'T00:00:00');
+  return dk.slice(5) + ' · ' + WEEK_CN[d.getDay()];
+}
+
+function emptyStat() { return { trainN: 0, sets: 0, vol: 0, cardioMin: 0, mealN: 0, kcal: 0, noteN: 0 }; }
+
+function addStat(g, l) {
+  const st = g.stat;
+  if (l.kind === 'train') {
+    st.trainN++;
+    ((l.meta && l.meta.items) || []).forEach(it => {
+      if (it.type === 'cardio') { st.cardioMin += Number(it.min) || 0; return; }
+      const gs = it.groups || [];
+      st.sets += gs.length || Number(it.sets) || 0;
+      gs.forEach(x => { st.vol += (Number(x.weight) || 0) * (Number(x.reps) || 0); });
+    });
+  } else if (l.kind === 'meal') {
+    st.mealN++;
+    st.kcal += Number((l.meta && l.meta.totalKcal) || 0);
+  } else {
+    st.noteN++;
+  }
+}
+
+function summaryOf(st) {
+  const seg = [];
+  if (st.trainN) {
+    let t = '训练' + st.trainN + '次 · ' + st.sets + '组';
+    if (st.vol > 0) t += ' · ' + Math.round(st.vol) + 'kg';
+    if (st.cardioMin > 0) t += ' · 有氧' + Math.round(st.cardioMin) + '分';
+    seg.push(t);
+  }
+  if (st.mealN) seg.push('饮食' + st.mealN + '餐 · ' + Math.round(st.kcal) + 'kcal');
+  if (!st.trainN && !st.mealN && st.noteN) seg.push(st.noteN + '条记录');
+  return seg.join('   ');
+}
+
 function buildTimeline() {
   const logs = (store.getLogs() || []).slice();
   logs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
@@ -21,7 +71,7 @@ function buildTimeline() {
   logs.forEach(l => {
     const dk = l.date || engine.dayKey(l.time);
     let g = groups[groups.length - 1];
-    if (!g || g.date !== dk) { g = { date: dk, label: engine.dateLabel(dk), logs: [] }; groups.push(g); }
+    if (!g || g.date !== dk) { g = { date: dk, label: groupLabel(dk), logs: [], stat: emptyStat() }; groups.push(g); }
 
     if (l.kind === 'train') {
       const items = (l.meta && l.meta.items) || [];
@@ -53,6 +103,7 @@ function buildTimeline() {
         };
       });
       g.logs.push({ id: l.id, kind: 'train', isTrain: true, timeText: engine.fmtTime(l.time), summary: engine.summaryText(items), rows });
+      addStat(g, l);
       return;
     }
 
@@ -114,6 +165,7 @@ function buildTimeline() {
         typeColor: '#C08A12',
         score: 0, mood: 0, moodText: ''
       });
+      addStat(g, l);
       return;
     }
 
@@ -127,6 +179,16 @@ function buildTimeline() {
       mood: typeof l.mood === 'number' ? l.mood : 0,
       moodText: settings.moodText(l.mood)
     });
+    addStat(g, l);
+  });
+
+  // 首屏只展开最近一天；之后用户手动过的状态一直在 openGroups 里
+  if (!openInited && groups.length) { openGroups[groups[0].date] = true; openInited = true; }
+  groups.forEach(g => {
+    g.label = groupLabel(g.date);
+    g.summary = summaryOf(g.stat || emptyStat());
+    g.count = g.logs.length;
+    g.open = !!openGroups[g.date];
   });
   return groups;
 }
@@ -136,12 +198,15 @@ Page({
     tab: 'log',
     groups: [],
     quickText: '',
+    allOpen: true,
     quickGhosts: [],
     editorVisible: false,
     payload: null,
     mealEdit: null,
     mealEditAdd: '',
     editMeals: ['早餐', '午餐', '晚餐', '加餐'],
+    editDayChips: [],
+    todayKey: '',
     todayCount: 0,
     saveOn: false,
     scrollDim: false,
@@ -156,8 +221,8 @@ Page({
     cEnd: ''
   },
 
-  onLoad() { this.refresh(); this.syncGhosts(); },
-  onShow() { this.refresh(); this.syncGhosts(); },
+  onLoad() { this.setData({ todayKey: engine.dayKey() }); this.refresh(); this.syncGhosts(); },
+  onShow() { this.setData({ todayKey: engine.dayKey() }); this.refresh(); this.syncGhosts(); },
 
   // 快速输入卡的次要操作（ghost 胶囊）：记到昨天 / 拍照 / 载入示例
   syncGhosts() {
@@ -190,6 +255,7 @@ Page({
     const logs = store.getLogs();
     this.setData({
       groups, todayCount: t ? t.logs.length : 0,
+      allOpen: groups.length > 0 && groups.every(g => g.open),
       todayKcal: food.kcalOfDay(logs, today),
       stats: this.data.tab === 'stats' ? this.buildStats() : null
     });
@@ -197,6 +263,26 @@ Page({
   },
 
   goCam() { wx.navigateTo({ url: '/pages/cam/index?src=food' }); },
+
+  // 组头点击：折叠/展开这一天（状态在会话内记住，刷新不丢）
+  toggleGroup(e) {
+    const dk = e.currentTarget.dataset.date;
+    if (!dk) return;
+    openGroups[dk] = !openGroups[dk];
+    const groups = (this.data.groups || []).map(g => (g.date === dk ? Object.assign({}, g, { open: !!openGroups[dk] }) : g));
+    this.setData({ groups, allOpen: groups.length > 0 && groups.every(g => g.open) });
+  },
+
+  toggleAll() {
+    const groups = this.data.groups || [];
+    const on = !groups.every(g => g.open);
+    groups.forEach(g => { openGroups[g.date] = on; });
+    this.setData({
+      groups: groups.map(g => Object.assign({}, g, { open: on })),
+      allOpen: on
+    });
+    if (!on) wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+  },
 
   // 周热量趋势：规则句先上屏，AI 一句话过质量门再补
   buildMealTrend() {
@@ -442,10 +528,66 @@ Page({
       needConfirm: x.needConfirm != null ? !!x.needConfirm : (x.confidence != null && Number(x.confidence) < 0.6),
       low: x.confidence != null && Number(x.confidence) < 0.6
     }));
-    this.setData({ mealEdit: { id, meal: String(l.meta.meal || '一餐'), items }, mealEditAdd: '' });
+    // 时间初值取自记录本身（l.time），不是「现在」——用户开弹层第一眼看到的必须是真的那次
+    const t = l.time ? new Date(l.time) : new Date(Number(l.ts) || Date.now());
+    const dk = l.date || engine.dayKey(t);
+    const timeStr = engine.pad2(t.getHours()) + ':' + engine.pad2(t.getMinutes());
+    this.setData({
+      mealEdit: { id, meal: String(l.meta.meal || '一餐'), items, date: dk, dateText: dk.slice(5), timeStr },
+      mealEditAdd: '',
+      editDayChips: this.dayChips(dk)
+    });
   },
 
   closeMealEdit() { this.setData({ mealEdit: null, mealEditAdd: '' }); },
+
+  // 补记最常用的三天放成胶囊，超出范围才走日期选择器
+  dayChips(cur) {
+    const today = engine.dayKey();
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    const p = new Date(); p.setDate(p.getDate() - 2);
+    const list = [
+      { d: today, label: '今天' },
+      { d: engine.dayKey(y), label: '昨天' },
+      { d: engine.dayKey(p), label: '前天' }
+    ];
+    if (cur && !list.some(x => x.d === cur)) list.push({ d: cur, label: cur.slice(5) });
+    return list;
+  },
+
+  pickEditDay(e) {
+    if (!this.data.mealEdit) return;
+    const d = e.currentTarget.dataset.d;
+    if (!d) return;
+    this.setData({ 'mealEdit.date': d, 'mealEdit.dateText': d.slice(5) });
+  },
+
+  pickEditDate(e) {
+    if (!this.data.mealEdit) return;
+    const d = e.detail.value;
+    this.setData({
+      'mealEdit.date': d,
+      'mealEdit.dateText': d.slice(5),
+      editDayChips: this.dayChips(d)
+    });
+  },
+
+  pickEditTime(e) {
+    if (!this.data.mealEdit) return;
+    this.setData({ 'mealEdit.timeStr': e.detail.value });
+  },
+
+  // 存完后把目标那天展开并滚过去，别让用户自己找
+  scrollToGroup(dk) {
+    const q = wx.createSelectorQuery().in(this);
+    q.select('#g-' + dk).boundingClientRect();
+    q.selectViewport().scrollOffset();
+    q.exec(res => {
+      if (!res || !res[0]) return;
+      const top = res[0].top + ((res[1] && res[1].scrollTop) || 0) - 8;
+      wx.pageScrollTo({ scrollTop: Math.max(0, top), duration: 250 });
+    });
+  },
 
   pickEditMeal(e) {
     const m = e.currentTarget.dataset.m;
@@ -534,12 +676,28 @@ Page({
     l.meta.totalF = macro.fat;
     l.meta.totalC = macro.carbs;
     l.content = (l.meta.meal || '一餐') + ' · 约 ' + totalKcal + ' kcal';
-    l.ts = Date.now();
+
+    // 时间：date 决定归到哪一天，time 决定卡片上显示几点
+    const dk = String(edit.date || l.date || engine.dayKey());
+    const hm = String(edit.timeStr || '12:00');
+    const dt = new Date(dk + 'T' + (hm.length === 5 ? hm : '12:00') + ':00');
+    const moved = dk !== String(l.date || '');
+    l.date = dk;
+    l.time = dt.toISOString();
+    l.ts = dt.getTime();          // 事件时间，跟着用户改
+    l.updatedAt = Date.now();     // 版本戳，保证同步时这条是「新」的
+
     store.setLogs(engine.dedupeLogs(logs));
     store.markDirty('logs', l.id);
     this.setData({ mealEdit: null, mealEditAdd: '' });
+    if (moved) openGroups[dk] = true;   // 目标那天要展开，否则存完看不见
     this.refresh();
-    wx.showToast({ title: '已保存', icon: 'success' });
+    if (moved) {
+      wx.showToast({ title: '已移到 ' + dk.slice(5) + ' ' + (l.meta.meal || ''), icon: 'none' });
+      setTimeout(() => this.scrollToGroup(dk), 260);
+    } else {
+      wx.showToast({ title: '已保存', icon: 'success' });
+    }
   },
 
   delLog(e) {

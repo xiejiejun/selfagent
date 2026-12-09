@@ -33,9 +33,12 @@ function touchTrain(rec) {
   store.markDirty('train', rec.uid);
 }
 
+// ts = 这件事「发生」的时间（分组/统计用），updatedAt = 「被改过」的时间（同步定版本用）。
+// 两者必须分开：把一条饮食改到昨天，ts 会变旧，若拿 ts 当版本号，另一台设备的旧副本会把它覆盖回去。
 function touchLog(l) {
   if (!l) return;
   l.ts = Number(l.ts) || (l.time ? Date.parse(l.time) : 0) || Date.now();
+  l.updatedAt = Date.now();
   store.markDirty('logs', l.id);
 }
 
@@ -223,7 +226,10 @@ function addMeal(input) {
     score: null,
     mood: null,
     content: (meal ? meal + ' · ' : '') + '约 ' + totalKcal + ' kcal',
-    time: new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()).toISOString(),
+    // 补记要能指定「几点吃的」：传了 time 就用它，没传才用当前时刻
+    time: (o.time && !isNaN(Date.parse(o.time)))
+      ? new Date(o.time).toISOString()
+      : new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()).toISOString(),
     date: dk,
     source: o.source || 'photo',
     meta: {

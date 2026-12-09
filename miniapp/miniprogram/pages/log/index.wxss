@@ -453,3 +453,31 @@
   background: #FFF7E6;
   border: 1rpx solid #F5E3BD;
 }
+
+/* ---------- 日期分组折叠 ---------- */
+.tl-bar { display: flex; align-items: center; justify-content: space-between; padding: 4rpx 8rpx 8rpx; }
+.tl-count { font-size: 22rpx; color: #9AA5A1; }
+.tl-all { font-size: 22rpx; color: #12A594; padding: 6rpx 10rpx; }
+
+/* 组头吸顶：滚动时始终知道在看哪天 */
+.dl { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12rpx;
+  padding: 14rpx 8rpx; margin: 0 -4rpx; background: #F5F6F5; }
+.dl-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.dname { font-size: 26rpx; color: #3C4642; font-weight: 600; }
+.dsum { font-size: 22rpx; color: #9AA5A1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnum { font-size: 22rpx; color: #A9B3AF; font-variant-numeric: tabular-nums; }
+.darrow { font-size: 28rpx; color: #B6BEBB; transition: transform .25s ease; transform: rotate(0deg); }
+.darrow.on { transform: rotate(90deg); }
+
+/* 折叠态高度归零，展开 8000rpx 上限（够 40+ 条卡片），过渡 250ms */
+.tl-body { max-height: 0; opacity: 0; overflow: hidden;
+  transition: max-height .25s ease, opacity .2s ease; }
+.tl-body.open { max-height: 8000rpx; opacity: 1; }
+
+/* 饮食编辑弹层：时间行 */
+.me-timerow { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; flex-wrap: wrap; }
+.me-dchip { font-size: 24rpx; color: #5B6461; padding: 8rpx 18rpx; border-radius: 999rpx;
+  background: #F3F5F4; border: 1rpx solid #E7EBE9; }
+.me-dchip.on { color: #0F8C7E; background: #E7F5F2; border-color: #BFE6DF; }
+.me-timev { font-size: 26rpx; color: #3C4642; padding: 8rpx 20rpx; border-radius: 12rpx;
+  background: #FFFFFF; border: 1rpx solid #E7EBE9; }

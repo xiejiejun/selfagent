@@ -70,6 +70,10 @@ function nowMeal() {
 Page({
   data: {
     date: '',
+    whenTime: '',
+    whenDateText: '',
+    whenChips: [],
+    todayKey: '',
     img: '',
     busy: false,
     hint: '',
@@ -126,6 +130,9 @@ Page({
     this._prepped = !!(q && String(q.prepped || '') === '1');   // 上游已压过，别再压一次
     this.setData({
       date,
+      todayKey: engine.dayKey(),
+      whenDateText: date.slice(5),
+      whenChips: this.dayChips(date),
       meal: nowMeal(),
       keep: !!st.mealKeep,
       mode: src || q.mode === 'photo' ? 'photo' : 'text',
@@ -549,6 +556,30 @@ Page({
     });
   },
 
+  dayChips(cur) {
+    const today = engine.dayKey();
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    const p = new Date(); p.setDate(p.getDate() - 2);
+    const list = [
+      { d: today, label: '今天' },
+      { d: engine.dayKey(y), label: '昨天' },
+      { d: engine.dayKey(p), label: '前天' }
+    ];
+    if (cur && !list.some(x => x.d === cur)) list.push({ d: cur, label: cur.slice(5) });
+    return list;
+  },
+
+  pickWhenDay(e) {
+    const d = e.currentTarget.dataset.d;
+    if (!d) return;
+    this.setData({ date: d, whenDateText: d.slice(5), whenChips: this.dayChips(d) });
+    this.refreshHistory(d);
+  },
+
+  pickWhenTime(e) {
+    this.setData({ whenTime: e.detail.value });
+  },
+
   save() {
     const items = this.data.items;
     if (!items.length) { wx.showToast({ title: '先加一项食物', icon: 'none' }); return; }
@@ -569,6 +600,7 @@ Page({
     const m = food.macroTotal(items);
     actions.addMeal({
       date: this.data.date,
+      time: this.data.whenTime ? (this.data.date + 'T' + this.data.whenTime + ':00') : '',
       meal: this.data.meal,
       items: items.map(x => ({
         name: x.name, portion: x.portion, grams: x.grams, kcal: x.kcal,

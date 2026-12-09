@@ -238,8 +238,9 @@ function dirtyCount() {
 
 /* ---------- 下行 ---------- */
 function newer(a, b) {
-  const ta = Number(a && a.ts) || (a && a.time ? Date.parse(a.time) : 0) || 0;
-  const tb = Number(b && b.ts) || (b && b.time ? Date.parse(b.time) : 0) || 0;
+  // 版本号优先看 updatedAt（改过即为新）；老数据没有这个字段就退回 ts，行为不变
+  const ta = Number(a && a.updatedAt) || Number(a && a.ts) || (a && a.time ? Date.parse(a.time) : 0) || 0;
+  const tb = Number(b && b.updatedAt) || Number(b && b.ts) || (b && b.time ? Date.parse(b.time) : 0) || 0;
   return ta > tb;
 }
 
