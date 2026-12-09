@@ -60,13 +60,26 @@ function matchBrand(raw) {
     return { candidates: brandData.DISHES.filter(d => exact.indexOf(d.name) >= 0) };
   }
 
-  // 2) 包含：只认唯一候选，多个候选一律交给 UI 选
+  // 2) 包含：只认「用户说的是这道菜的简称」，不是「菜名里恰好含这个词」
+  //    「板烧」→ 板烧鸡腿堡（前缀），「鸡腿堡」→ 麦辣鸡腿堡（后缀中心词）
+  //    但「鸡腿」不能被任何「*鸡腿堡*」命中——那是普通食材，归食物库
   const hits = [];
   brandData.DISHES.forEach(d => {
     const keys = [d.name].concat(d.aliases || []);
     const hit = keys.some(k => {
       const kk = alias.normalize(k);
-      return kk && (kk.indexOf(n) >= 0 || n.indexOf(kk) >= 0);
+      if (!kk || !n) return false;
+      if (kk === n) return true;                                   // 整串相等
+      if (kk.indexOf(n) === 0) {                                   // 菜名以查询词开头（简称/前缀）
+        // 但「烤鸡腿」不能命中「烤鸡腿堡」：查询词只覆盖到主料、后面紧跟一层外壳（堡/卷/饼/饭），
+        // 说明用户说的是主料本身，不是那道夹了碳水的成品
+        const rest = kk.slice(n.length);
+        const wrap = ['堡', '汉堡', '卷', '饼', '饭', '面', '桶', '套餐', '盒'];
+        if (!wrap.some(w => rest.indexOf(w) === 0)) return true;
+      }
+      if (n.length >= 3 && kk.length > n.length && kk.lastIndexOf(n) === kk.length - n.length) return true; // 查询词是菜名结尾（鸡腿堡）
+      if (n.length > kk.length && n.indexOf(kk) >= 0) return true;  // 用户输入更长，含完整菜名
+      return false;
     });
     if (hit) hits.push(d);
   });
