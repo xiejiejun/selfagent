@@ -182,7 +182,7 @@
 <view class="psheet" wx:if="{{planOpen}}">
   <view class="ps-bar"></view>
   <view class="ps-head">
-    <text class="ps-t">{{planMode === 'chat' ? '✦ 今天练什么？' : '本周排期'}}</text>
+    <text class="ps-t">{{planMode === 'chat' ? '今天练什么？' : '本周排期'}}</text>
     <view class="ps-h-r">
       <text class="ps-switch" catchtap="switchPlanMode" data-m="{{planMode === 'chat' ? 'week' : 'chat'}}">{{planMode === 'chat' ? '本周排期 ›' : '‹ 今天练什么'}}</text>
       <text class="ps-x" catchtap="closePlan">✕</text>
@@ -197,7 +197,7 @@
 
     <scroll-view class="ch-body" scroll-y="true" enhanced="true" show-scrollbar="false">
       <view class="ch-msgs">
-        <view class="ch-m {{item.role}}" wx:for="{{chatMsgs}}" wx:key="index" wx:if="{{index >= chatMsgs.length - 2}}">
+        <view class="ch-m {{item.role}} {{item.s ? 'rec' : ''}}" wx:for="{{chatMsgs}}" wx:key="index" wx:if="{{index >= chatMsgs.length - 2}}">
           <text class="ch-m-t">{{item.t}}</text>
           <text class="ch-m-s" wx:if="{{item.s}}">{{item.s}}</text>
         </view>
