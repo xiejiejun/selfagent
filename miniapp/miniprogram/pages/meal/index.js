@@ -139,6 +139,7 @@ Page({
 
   onLoad(q) {
     const date = (q && q.date) || engine.dayKey();
+    this._dayAtOpen = engine.dayKey();
     this.refreshHistory(date);
     const st = store.getSettings() || {};
     const c = ai.cfg();
@@ -240,6 +241,24 @@ Page({
       },
       fail: (e) => this.fail('图片读取失败：' + (e.errMsg || ''))
     });
+  },
+
+  // 跨天回前台：还停在「今天」就把日期推到新的一天，别让这一餐记到昨天去。
+  // 带 q.date 进来（给某天补记）或用户自己选过日期时不动。
+  onShow() {
+    const now = engine.dayKey();
+    const was = this._dayAtOpen;
+    this._dayAtOpen = now;
+    if (!was || was === now) return;
+    if (!this.data.date || this.data.date !== was) return;
+    this.setData({
+      date: now,
+      todayKey: now,
+      whenDateText: now.slice(5),
+      whenChips: this.dayChips(now)
+    });
+    this.refreshHistory(now);
+    this.setData({ meal: nowMeal() });
   },
 
   // 同图 hash 缓存：同一张照片不重复分析

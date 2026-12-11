@@ -22,9 +22,26 @@ Page({
 
   onLoad() {
     const dk = engine.dayKey();
+    this._dayAtOpen = dk;
     const exists = journal.bodyList().find(x => x.date === dk);
     this.setData({ date: dk, form: Object.assign({}, this.data.form, exists || {}) });
     this.refresh();
+  },
+
+  // 跨天回前台：还停在昨天就把日期推到今天，否则这次围度会记到昨天。
+  // 已经动手填过的值保留（用户就是要现在记），没填过则换成今天的旧记录。
+  onShow() {
+    const now = engine.dayKey();
+    const was = this._dayAtOpen;
+    this._dayAtOpen = now;
+    if (!was || was === now) return;
+    if (!this.data.date || this.data.date !== was) return;
+    const patch = { date: now };
+    if (!this._dirty) {
+      const exists = journal.bodyList().find(x => x.date === now);
+      patch.form = Object.assign({}, this.data.form, exists || {});
+    }
+    this.setData(patch);
   },
 
   refresh() {
@@ -46,6 +63,7 @@ Page({
   },
 
   onField(e) {
+    this._dirty = true;
     const k = e.currentTarget.dataset.k;
     const form = Object.assign({}, this.data.form);
     form[k] = e.detail.value;
@@ -62,6 +80,7 @@ Page({
     });
     if (!has) { wx.showToast({ title: '至少填一项', icon: 'none' }); return; }
     journal.saveBody(rec);
+    this._dirty = false;   // 已落库，跨天时允许把表单换成新一天的记录
     wx.showToast({ title: '已记录', icon: 'none' });
     this.refresh();
   },

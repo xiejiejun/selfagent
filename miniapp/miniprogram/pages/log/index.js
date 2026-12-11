@@ -221,8 +221,22 @@ Page({
     cEnd: ''
   },
 
-  onLoad() { this.setData({ todayKey: engine.dayKey() }); this.refresh(); this.syncGhosts(); },
-  onShow() { this.setData({ todayKey: engine.dayKey() }); this.refresh(); this.syncGhosts(); },
+  onLoad() {
+    this._dayAtOpen = engine.dayKey();
+    this.setData({ todayKey: this._dayAtOpen });
+    this.refresh();
+    this.syncGhosts();
+  },
+  onShow() {
+    // 跨天回前台：默认展开跟着新的「最近一天」走，不然昨天那组一直占着展开态，
+    // 今天的记录被折叠在下面看不见
+    const now = engine.dayKey();
+    if (this._dayAtOpen && this._dayAtOpen !== now) { openGroups = {}; openInited = false; }
+    this._dayAtOpen = now;
+    this.setData({ todayKey: now });
+    this.refresh();
+    this.syncGhosts();
+  },
 
   // 快速输入卡的次要操作（ghost 胶囊）：记到昨天 / 拍照 / 载入示例
   syncGhosts() {

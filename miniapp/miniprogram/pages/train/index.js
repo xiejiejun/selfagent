@@ -169,14 +169,31 @@ Page({
   onLoad() {
     this.media = {};
     this.clip = (CLIP_INDEX && CLIP_INDEX.ids) ? CLIP_INDEX : { ids: {}, url: () => '', has: () => false };
-    this.setData({ date: engine.dayKey(), today: engine.dayKey() });
+    this._dayAtOpen = engine.dayKey();
+    this.setData({ date: this._dayAtOpen, today: this._dayAtOpen });
     this.refresh();
   },
 
   onShow() {
+    this.rollDay();
     this.refresh();
     this.consumeLibPick();
     this.consumeSummaryPending();
+  },
+
+  // 跨天回前台：页面还停在「上次打开的那一天」就自动推到今天。
+  // 不推的话 date 会一直是昨天，列表、勾选、加动作全都落到昨天去。
+  // 用户手动翻过日期（prevDay/nextDay）时 data.date 已不等于打开那天，保持不动。
+  rollDay() {
+    const now = engine.dayKey();
+    const was = this._dayAtOpen;
+    this._dayAtOpen = now;
+    if (!was || was === now) return;
+    if (!this.data.date || this.data.date !== was) return;
+    openMap = {};
+    // 「今天练什么」是按昨天的恢复状态算的，跨天后作废，重新算一份
+    this.setData({ date: now, chatRec: null, chatMsgs: [] });
+    if (this.data.planOpen && this.data.planMode === 'chat') this.buildChat();
   },
 
   // 刚练完：悬浮球「结」挡点进来，或从别的 tab 切回来时补看小结
